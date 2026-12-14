@@ -41,7 +41,7 @@ begin
   end if;
   if target_profile.message_access = 'followers' and not exists (
     select 1 from public.follows
-    where follower_id = target_user_id and following_id = current_user_id
+    where follower_id = current_user_id and following_id = target_user_id
   ) then
     raise exception 'This user only accepts messages from followers';
   end if;
@@ -103,6 +103,7 @@ $$;
 
 revoke all on function public.delete_my_message(uuid) from public, anon;
 grant execute on function public.delete_my_message(uuid) to authenticated;
+grant update (last_read_at) on public.conversation_members to authenticated;
 
 alter table public.messages replica identity full;
 

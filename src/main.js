@@ -1044,7 +1044,7 @@ async function loadConversations(query = "") {
   try {
     const { data, error } = await supabase
       .from("conversations")
-      .select("id, kind, created_at, conversation_members(user_id, profiles(id, display_name, handle, avatar_path))")
+      .select("id, kind, created_at, conversation_members(user_id)")
       .eq("kind", "direct")
       .order("created_at", { ascending: false })
       .limit(100);
@@ -1057,6 +1057,19 @@ async function loadConversations(query = "") {
       return [profile?.display_name, profile?.handle].some((value) =>
         value?.toLowerCase().includes(query.toLowerCase()));
     });
+
+    const memberIds = [...new Set(matches.flatMap((conversation) =>
+      (conversation.conversation_members || []).map((member) => member.user_id)))];
+    const { data: profiles } = await supabase
+      .from("profiles")
+      .select("id, display_name, handle, avatar_path")
+      .in("id", memberIds);
+    const profilesById = new Map((profiles || []).map((profile) => [profile.id, profile]));
+
+    for (const conversation of matches) {
+      const otherMember = (conversation.conversation_members || []).find((member) => member.user_id !== signedInUser.id);
+      if (otherMember) otherMember.profiles = profilesById.get(otherMember.user_id);
+    }
 
     if (!matches.length) {
       status.textContent = query ? "No matching conversations." : "No conversations yet. Open a profile to start one.";
@@ -1174,8 +1187,14 @@ async function sendChatMessage(event) {
     });
     if (error) throw error;
     input.value = "";
-  } catch {
-    document.querySelector("#chat-messages").insertAdjacentHTML("beforebegin", "");
+  } catch (error) {
+    const container = document.querySelector("#chat-messages");
+    const status = document.createElement("p");
+    status.className = "people-status";
+    status.textContent = error?.message?.includes("blocked")
+      ? "This conversation is blocked or no longer available."
+      : "Could not send the message. Check your connection and conversation access.";
+    container.prepend(status);
   } finally {
     button.disabled = false;
   }

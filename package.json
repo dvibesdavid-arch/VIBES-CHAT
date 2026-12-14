@@ -2,5 +2,10 @@
   "name": "vibe-chat",
   "private": true,
   "version": "0.1.0",
-  "type": "module"
+  "type": "module",
+  "scripts": {
+    "start": "node server.js",
+    "build": "node scripts/build-check.js",
+    "check": "node scripts/build-check.js"
+  }
 }
