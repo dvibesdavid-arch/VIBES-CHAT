@@ -47,6 +47,8 @@ const server = http.createServer(async (request, response) => {
   }
 });
 
-server.listen(8000, "127.0.0.1", () => {
-  console.log("VIBE CHAT is running at http://localhost:8000");
+const host = process.env.HOST || "0.0.0.0";
+server.listen(8000, host, () => {
+  console.log(`VIBE CHAT is running on ${host}:8000`);
+  console.log("For LAN testing, open http://YOUR-PC-IP:8000");
 });

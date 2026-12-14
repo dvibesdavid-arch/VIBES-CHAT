@@ -40,10 +40,14 @@ The Supabase JavaScript client is loaded from jsDelivr at the pinned version in 
 
 Codes are sent to the email address entered in the form, including Gmail addresses. Supabase's default sender is restricted for production use, so configure a verified SMTP provider in Supabase before launch. If you specifically want mail sent **from** a Gmail account, configure Gmail SMTP in Supabase's SMTP settings using a Google App Password. Never put that password in `config.js`, GitHub, or this chat. Personal Gmail sending limits are not suitable for a public commercial service; use a transactional email provider on a verified domain for launch.
 
+## Public deployment
+
+Share `https://vibes-chat-three.vercel.app/`, not `http://127.0.0.1:8000` or `http://localhost:8000`. Those addresses only work on the computer running the local server.
+
 ## Run locally
 
 1. Open this folder in VS Code and choose **Terminal → New Terminal**.
-2. Run `node server.js`.
+2. Run `node server.js`. The server binds to `0.0.0.0:8000` for LAN testing.
 3. Open http://127.0.0.1:8000.
 
 Without Supabase configuration, auth stays disabled and displays a setup notice. After setup, test a new signup, receive and verify its email code, sign in with a Gmail address, request a resend, verify the profile appears, search real profiles by name or username, follow/unfollow, send and accept a friend request, and sign out. Supabase network requests time out after 15 seconds instead of leaving actions in a loading state. Email delivery and relationship writes still require configured SMTP/templates and applied migrations.
