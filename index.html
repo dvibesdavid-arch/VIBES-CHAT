@@ -109,7 +109,7 @@
       </section>
     </main>
     <main class="app-view" id="app-view" hidden>
-      <header class="app-header"><a class="wordmark" href="#feed-title"><span class="wordmark-mark" aria-hidden="true">v</span><span>VIBE CHAT</span></a><span class="account-email" id="account-email"></span><span class="email-verified-badge" id="email-verified-badge" aria-label="Email verified" title="Supabase confirmed this email address" hidden><span aria-hidden="true">✓</span> Email verified</span><button class="button button-dark" id="signout-button" type="button">Sign out</button></header>
+      <header class="app-header"><a class="wordmark" href="#feed-title"><span class="wordmark-mark" aria-hidden="true">v</span><span>VIBE CHAT</span></a><button class="profile-nav-button" id="profile-nav-button" type="button">My profile</button><span class="account-email" id="account-email"></span><span class="email-verified-badge" id="email-verified-badge" aria-label="Email verified" title="Supabase confirmed this email address" hidden><span aria-hidden="true">✓</span> Email verified</span><button class="button button-dark" id="signout-button" type="button">Sign out</button></header>
       <section class="feed-shell" aria-labelledby="feed-title"><p class="eyebrow">YOUR HOME</p><h1 id="feed-title">Welcome, <span id="profile-display-name"></span>.</h1><p class="profile-handle" id="profile-handle"></p>
         <section class="people-layout" aria-label="People and connections">
           <div class="people-search-panel">
@@ -128,6 +128,32 @@
           </div>
         </section>
         <div class="feed-empty"><span class="empty-mark" aria-hidden="true">✳</span><h2>Your feed starts here.</h2><p>No posts yet. Posts will be added in a later feature step; this page won’t invent activity.</p></div><p class="feed-status" id="feed-status" role="status" aria-live="polite"></p></section>
+    </main>
+
+    <main class="profile-view" id="profile-view" hidden>
+      <header class="app-header"><button class="profile-back-button" id="profile-back-button" type="button" aria-label="Back to VIBE CHAT"><span aria-hidden="true">←</span> Back</button><a class="wordmark" href="#home"><span class="wordmark-mark" aria-hidden="true">v</span><span>VIBE CHAT</span></a><button class="button button-dark" id="profile-signout-button" type="button">Sign out</button></header>
+      <section class="profile-shell" aria-live="polite">
+        <p class="profile-status" id="profile-status" role="status">Loading profile…</p>
+        <article class="profile-card" id="profile-card">
+          <div class="profile-cover" aria-hidden="true"></div>
+          <div class="profile-card-body">
+            <div class="profile-avatar-wrap"><div class="profile-avatar" id="profile-avatar"><span id="profile-avatar-fallback">V</span><img id="profile-avatar-image" alt="" hidden /></div></div>
+            <div class="profile-heading"><div><p class="eyebrow">VIBE CHAT MEMBER</p><h1 id="profile-display-name"></h1><p class="profile-public-handle" id="profile-public-handle"></p></div><button class="button button-dark" id="profile-edit-button" type="button" hidden>Edit profile</button></div>
+            <p class="profile-bio" id="profile-bio"></p>
+            <dl class="profile-details"><div><dt>Username</dt><dd id="profile-detail-handle"></dd></div><div><dt>Member since</dt><dd id="profile-detail-created"></dd></div><div id="profile-detail-email-row"><dt>Account email</dt><dd id="profile-detail-email"></dd></div></dl>
+          </div>
+        </article>
+
+        <form class="profile-editor" id="profile-editor" hidden>
+          <div class="profile-editor-heading"><div><p class="eyebrow">YOUR PROFILE</p><h2>Edit profile</h2></div><button class="text-action" id="profile-editor-close" type="button">Cancel</button></div>
+          <div class="profile-avatar-edit"><label class="profile-avatar-upload" for="profile-avatar-input"><span class="profile-avatar-mini" id="profile-avatar-mini"><span id="profile-avatar-mini-fallback">V</span><img id="profile-avatar-mini-image" alt="" hidden /></span><span><strong>Profile picture</strong><small>JPEG, PNG or WebP · 5 MB max</small></span></label><input id="profile-avatar-input" type="file" accept="image/jpeg,image/png,image/webp" /></div>
+          <label class="field"><span>Display name</span><input id="profile-display-name-input" type="text" maxlength="50" required /></label>
+          <label class="field"><span>Username</span><input id="profile-handle-input" type="text" minlength="3" maxlength="24" pattern="[A-Za-z0-9_]{3,24}" required /></label>
+          <label class="field"><span>Biography</span><textarea id="profile-bio-input" maxlength="280" rows="4" placeholder="Tell people a little about yourself"></textarea><small class="field-count"><span id="profile-bio-count">0</span>/280</small></label>
+          <p class="form-error" id="profile-editor-status" role="status" aria-live="polite"></p>
+          <button class="button button-dark profile-save-button" id="profile-save-button" type="submit">Save profile</button>
+        </form>
+      </section>
     </main>
     <div class="toast" id="toast" role="status" aria-live="polite"></div>
   </body>

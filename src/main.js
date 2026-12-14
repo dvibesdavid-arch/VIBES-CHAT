@@ -18,6 +18,10 @@ const resendCodeButton = document.querySelector("#resend-code");
 const changeEmailButton = document.querySelector("#change-email");
 const switchPrompt = document.querySelector("#auth-switch");
 const feedEmpty = document.querySelector(".feed-empty");
+const profileView = document.querySelector("#profile-view");
+const profileStatus = document.querySelector("#profile-status");
+const profileCard = document.querySelector("#profile-card");
+const profileEditor = document.querySelector("#profile-editor");
 const feedStatus = document.querySelector("#feed-status");
 const peopleSearchForm = document.querySelector("#people-search-form");
 const peopleQueryInput = document.querySelector("#people-query");
@@ -42,6 +46,7 @@ let followingIds = new Set();
 let friendshipsAvailable = false;
 let followsAvailable = false;
 let peopleSearchRequest = 0;
+let profileViewRequest = 0;
 
 function setStatus(message = "", kind = "error") {
   authStatus.textContent = message;
@@ -74,6 +79,8 @@ function showHome() {
   homeView.hidden = false;
   authView.hidden = true;
   appView.hidden = true;
+  profileView.hidden = true;
+  profileEditor.hidden = true;
   window.scrollTo({ top: 0, behavior: "smooth" });
 }
 
@@ -117,6 +124,7 @@ function openAuth(mode) {
   homeView.hidden = true;
   authView.hidden = false;
   appView.hidden = true;
+  profileView.hidden = true;
   window.scrollTo({ top: 0, behavior: "smooth" });
   configNotice.hidden = supabaseConfigured;
   if (!supabaseConfigured) {
@@ -144,6 +152,7 @@ async function showAuthenticatedHome(user) {
   homeView.hidden = true;
   authView.hidden = true;
   appView.hidden = false;
+  profileView.hidden = true;
   feedEmpty.hidden = true;
   feedStatus.textContent = "Loading your profile…";
   document.querySelector("#account-email").textContent = user.email || "";
@@ -164,17 +173,50 @@ async function showAuthenticatedHome(user) {
   document.querySelector("#profile-display-name").textContent = profile.display_name;
   document.querySelector("#profile-handle").textContent = `@${profile.handle}`;
   feedStatus.textContent = "";
+  if (window.location.hash.startsWith("#profile")) await routeProfile();
   feedEmpty.hidden = false;
   await refreshPeopleDashboard(user);
 }
 
+function getAvatarUrl(profile) {
+  if (!profile?.avatar_path || !supabase) return null;
+  return supabase.storage.from("profile-avatars").getPublicUrl(profile.avatar_path).data.publicUrl;
+}
+
+function setAvatarElement(container, profile) {
+  container.replaceChildren();
+  const avatarUrl = getAvatarUrl(profile);
+  if (avatarUrl) {
+    const image = document.createElement("img");
+    image.src = avatarUrl;
+    image.alt = "";
+    image.loading = "lazy";
+    container.append(image);
+  } else {
+    container.textContent = (profile.display_name || profile.handle || "V").slice(0, 1).toUpperCase();
+  }
+}
+
 function makePersonCard(profile) {
   const card = document.createElement("article");
-  card.className = "person-card";
+  card.className = "person-card is-profile-link";
+  card.tabIndex = 0;
+  card.setAttribute("role", "link");
+  card.setAttribute("aria-label", `View ${profile.display_name || profile.handle}'s profile`);
+  card.addEventListener("click", (event) => {
+    if (event.target.closest("button")) return;
+    openProfileByHandle(profile.handle);
+  });
+  card.addEventListener("keydown", (event) => {
+    if (event.key === "Enter" || event.key === " ") {
+      event.preventDefault();
+      openProfileByHandle(profile.handle);
+    }
+  });
   const avatar = document.createElement("span");
   avatar.className = "person-avatar";
   avatar.setAttribute("aria-hidden", "true");
-  avatar.textContent = (profile.display_name || profile.handle).slice(0, 1).toUpperCase();
+  setAvatarElement(avatar, profile);
 
   const details = document.createElement("div");
   details.className = "person-details";
@@ -283,7 +325,7 @@ async function refreshPeopleDashboard(user) {
   if (profileIds.length) {
     const { data, error } = await supabase
       .from("profiles")
-      .select("id, display_name, handle")
+      .select("id, display_name, handle, bio, avatar_path")
       .in("id", profileIds);
     if (error) {
       requestsStatus.textContent = "Could not load requester profiles.";
@@ -382,8 +424,8 @@ async function searchPeople() {
 
   try {
     const [handleResult, nameResult] = await Promise.all([
-      supabase.from("profiles").select("id, display_name, handle").ilike("handle", pattern).limit(10),
-      supabase.from("profiles").select("id, display_name, handle").ilike("display_name", pattern).limit(10),
+      supabase.from("profiles").select("id, display_name, handle, bio, avatar_path").ilike("handle", pattern).limit(10),
+      supabase.from("profiles").select("id, display_name, handle, bio, avatar_path").ilike("display_name", pattern).limit(10),
     ]);
     if (requestId !== peopleSearchRequest || signedInUser?.id !== user.id) return;
     if (handleResult.error || nameResult.error) {
@@ -524,6 +566,212 @@ async function signOut() {
   }
 }
 
+function setProfileAvatarElements(profile) {
+  const avatarUrl = getAvatarUrl(profile);
+  const mainFallback = document.querySelector("#profile-avatar-fallback");
+  const mainImage = document.querySelector("#profile-avatar-image");
+  const miniFallback = document.querySelector("#profile-avatar-mini-fallback");
+  const miniImage = document.querySelector("#profile-avatar-mini-image");
+  const initial = (profile?.display_name || profile?.handle || "V").slice(0, 1).toUpperCase();
+
+  for (const [fallback, image] of [[mainFallback, mainImage], [miniFallback, miniImage]]) {
+    fallback.textContent = initial;
+    if (avatarUrl) {
+      image.src = avatarUrl;
+      image.alt = `${profile.display_name || profile.handle}'s profile picture`;
+      image.hidden = false;
+      fallback.hidden = true;
+    } else {
+      image.hidden = true;
+      fallback.hidden = false;
+    }
+  }
+}
+
+async function loadProfile(profile, isOwnProfile) {
+  const requestId = ++profileViewRequest;
+  profileStatus.textContent = "Loading profile…";
+  profileCard.hidden = false;
+  profileEditor.hidden = true;
+  document.querySelector("#profile-display-name").textContent = profile.display_name;
+  document.querySelector("#profile-public-handle").textContent = `@${profile.handle}`;
+  document.querySelector("#profile-detail-handle").textContent = `@${profile.handle}`;
+  document.querySelector("#profile-bio").textContent = profile.bio?.trim() || "No biography yet.";
+  document.querySelector("#profile-detail-created").textContent = profile.created_at
+    ? new Intl.DateTimeFormat(undefined, { month: "long", year: "numeric" }).format(new Date(profile.created_at))
+    : "Account details unavailable";
+  document.querySelector("#profile-edit-button").hidden = !isOwnProfile;
+  document.querySelector("#profile-detail-email-row").hidden = !isOwnProfile;
+  if (isOwnProfile) document.querySelector("#profile-detail-email").textContent = signedInUser?.email || "Not available";
+  setProfileAvatarElements(profile);
+
+  if (isOwnProfile) {
+    document.querySelector("#profile-display-name-input").value = profile.display_name || "";
+    document.querySelector("#profile-handle-input").value = profile.handle || "";
+    document.querySelector("#profile-bio-input").value = profile.bio || "";
+    document.querySelector("#profile-bio-count").textContent = String(profile.bio?.length || 0);
+  }
+
+  if (requestId !== profileViewRequest) return;
+  profileStatus.textContent = isOwnProfile ? "Your profile" : `Viewing @${profile.handle}`;
+}
+
+async function openProfileByHandle(handle) {
+  if (!signedInUser || !supabase || !handle) return;
+  window.location.hash = `profile/${encodeURIComponent(handle)}`;
+}
+
+async function openOwnProfile() {
+  if (!signedInUser || !supabase) return;
+  window.location.hash = "profile";
+}
+
+async function routeProfile() {
+  if (!signedInUser || !supabase) return;
+  if (!window.location.hash.startsWith("#profile")) return;
+
+  appView.hidden = true;
+  profileView.hidden = false;
+  homeView.hidden = true;
+  authView.hidden = true;
+  profileCard.hidden = true;
+  profileStatus.textContent = "Loading profile…";
+
+  const hashParts = window.location.hash.slice(1).split("/");
+  let result;
+  if (hashParts[1]) {
+    const handle = decodeURIComponent(hashParts[1]).replace(/^@/, "").toLowerCase();
+    result = await supabase
+      .from("profiles")
+      .select("id, display_name, handle, bio, avatar_path, created_at")
+      .eq("handle", handle)
+      .maybeSingle();
+  } else {
+    result = await supabase
+      .from("profiles")
+      .select("id, display_name, handle, bio, avatar_path, created_at")
+      .eq("id", signedInUser.id)
+      .maybeSingle();
+  }
+
+  if (result.error) {
+    profileCard.hidden = true;
+    profileStatus.textContent = "Could not load this profile. Check the database connection and try again.";
+    return;
+  }
+  if (!result.data) {
+    profileCard.hidden = true;
+    profileStatus.textContent = "That profile could not be found or is not visible to you.";
+    return;
+  }
+  await loadProfile(result.data, result.data.id === signedInUser.id);
+}
+
+function closeProfileEditor() {
+  profileEditor.hidden = true;
+  document.querySelector("#profile-editor-status").textContent = "";
+}
+
+async function saveProfile(event) {
+  event.preventDefault();
+  if (!signedInUser || !supabase) return;
+
+  const displayName = document.querySelector("#profile-display-name-input").value.trim();
+  const handle = document.querySelector("#profile-handle-input").value.trim().toLowerCase();
+  const bio = document.querySelector("#profile-bio-input").value.trim();
+  const status = document.querySelector("#profile-editor-status");
+  const saveButton = document.querySelector("#profile-save-button");
+
+  if (!/^[a-z0-9_]{3,24}$/.test(handle)) {
+    status.textContent = "Username must be 3-24 characters using letters, numbers, or underscores.";
+    return;
+  }
+  if (!displayName || displayName.length > 50) {
+    status.textContent = "Display name must contain 1-50 characters.";
+    return;
+  }
+  if (bio.length > 280) {
+    status.textContent = "Biography must be 280 characters or fewer.";
+    return;
+  }
+
+  saveButton.disabled = true;
+  saveButton.textContent = "Saving…";
+  status.textContent = "";
+
+  try {
+    const { error } = await supabase
+      .from("profiles")
+      .update({ display_name: displayName, handle, bio, updated_at: new Date().toISOString() })
+      .eq("id", signedInUser.id);
+    if (error) throw error;
+    closeProfileEditor();
+    await routeProfile();
+  } catch (error) {
+    const message = error?.message?.toLowerCase() || "";
+    status.textContent = message.includes("duplicate") || message.includes("unique")
+      ? "That username is already in use. Choose another username."
+      : "Could not save your profile. Check your connection and try again.";
+  } finally {
+    saveButton.disabled = false;
+    saveButton.textContent = "Save profile";
+  }
+}
+
+async function uploadProfileAvatar(file) {
+  if (!signedInUser || !supabase) return;
+  const status = document.querySelector("#profile-editor-status");
+  const saveButton = document.querySelector("#profile-save-button");
+  if (!["image/jpeg", "image/png", "image/webp"].includes(file.type)) {
+    status.textContent = "Choose a JPEG, PNG, or WebP image.";
+    return;
+  }
+  if (file.size > 5 * 1024 * 1024) {
+    status.textContent = "Profile pictures must be 5 MB or smaller.";
+    return;
+  }
+
+  saveButton.disabled = true;
+  saveButton.textContent = "Uploading picture…";
+  status.textContent = "";
+  const extension = file.type === "image/jpeg" ? "jpg" : file.type === "image/png" ? "png" : "webp";
+  const path = `${signedInUser.id}/${Date.now()}.${extension}`;
+
+  try {
+    const { error: uploadError } = await supabase.storage
+      .from("profile-avatars")
+      .upload(path, file, { cacheControl: "3600", upsert: false, contentType: file.type });
+    if (uploadError) throw uploadError;
+
+    const { data: currentProfile } = await supabase
+      .from("profiles")
+      .select("avatar_path")
+      .eq("id", signedInUser.id)
+      .maybeSingle();
+    const oldPath = currentProfile?.avatar_path;
+
+    const { error: updateError } = await supabase
+      .from("profiles")
+      .update({ avatar_path: path, updated_at: new Date().toISOString() })
+      .eq("id", signedInUser.id);
+    if (updateError) throw updateError;
+
+    if (oldPath && oldPath !== path) {
+      await supabase.storage.from("profile-avatars").remove([oldPath]);
+    }
+    status.textContent = "Profile picture uploaded.";
+    await routeProfile();
+  } catch (error) {
+    const message = error?.message?.toLowerCase() || "";
+    status.textContent = message.includes("bucket")
+      ? "Avatar storage is not configured yet. Ask the project owner to apply the profile storage migration."
+      : "Could not upload the profile picture. Check the file and try again.";
+  } finally {
+    saveButton.disabled = false;
+    saveButton.textContent = "Save profile";
+  }
+}
+
 document.addEventListener("click", (event) => {
   const authTrigger = event.target.closest("[data-open-auth]");
   const modeTrigger = event.target.closest("[data-auth-mode]");
@@ -549,6 +797,29 @@ peopleSearchForm.addEventListener("submit", (event) => {
 resendCodeButton.addEventListener("click", () => requestEmailCode(true));
 changeEmailButton.addEventListener("click", () => setAuthMode(pendingMode));
 document.querySelector("#signout-button").addEventListener("click", signOut);
+document.querySelector("#profile-signout-button").addEventListener("click", signOut);
+document.querySelector("#profile-nav-button").addEventListener("click", openOwnProfile);
+document.querySelector("#profile-back-button").addEventListener("click", () => {
+  window.location.hash = "feed";
+  if (signedInUser) void showAuthenticatedHome(signedInUser);
+});
+document.querySelector("#profile-edit-button").addEventListener("click", () => {
+  profileEditor.hidden = false;
+  document.querySelector("#profile-editor-status").textContent = "";
+  document.querySelector("#profile-display-name-input").focus();
+});
+document.querySelector("#profile-editor-close").addEventListener("click", closeProfileEditor);
+profileEditor.addEventListener("submit", saveProfile);
+document.querySelector("#profile-bio-input").addEventListener("input", (event) => {
+  document.querySelector("#profile-bio-count").textContent = String(event.target.value.length);
+});
+document.querySelector("#profile-avatar-input").addEventListener("change", (event) => {
+  const [file] = event.target.files;
+  if (file) void uploadProfileAvatar(file);
+});
+window.addEventListener("hashchange", () => {
+  if (window.location.hash.startsWith("#profile")) void routeProfile();
+});
 
 if (supabaseConfigured && supabase) {
   supabase.auth.onAuthStateChange((event, session) => {
