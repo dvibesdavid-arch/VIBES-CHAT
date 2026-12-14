@@ -22,6 +22,8 @@ const profileView = document.querySelector("#profile-view");
 const profileStatus = document.querySelector("#profile-status");
 const profileCard = document.querySelector("#profile-card");
 const profileEditor = document.querySelector("#profile-editor");
+const forgotPasswordButton = document.querySelector("#forgot-password-button");
+const accountSettingsPanel = document.querySelector("#account-settings-panel");
 const feedStatus = document.querySelector("#feed-status");
 const peopleSearchForm = document.querySelector("#people-search-form");
 const peopleQueryInput = document.querySelector("#people-query");
@@ -116,6 +118,7 @@ function setAuthMode(mode) {
   document.querySelector("#auth-subtitle").textContent = content[2];
   submitButton.innerHTML = `${content[3]} <span aria-hidden="true">↗</span>`;
   submitButton.disabled = !supabaseConfigured;
+  forgotPasswordButton.hidden = registering;
   authForm.hidden = false;
   setStatus();
 }
@@ -173,7 +176,7 @@ async function showAuthenticatedHome(user) {
   document.querySelector("#profile-display-name").textContent = profile.display_name;
   document.querySelector("#profile-handle").textContent = `@${profile.handle}`;
   feedStatus.textContent = "";
-  if (window.location.hash.startsWith("#profile")) await routeProfile();
+  if (window.location.hash.startsWith("#profile") || window.location.hash === "#settings") await routeProfile();
   feedEmpty.hidden = false;
   await refreshPeopleDashboard(user);
 }
@@ -424,8 +427,8 @@ async function searchPeople() {
 
   try {
     const [handleResult, nameResult] = await Promise.all([
-      supabase.from("profiles").select("id, display_name, handle, bio, avatar_path").ilike("handle", pattern).limit(10),
-      supabase.from("profiles").select("id, display_name, handle, bio, avatar_path").ilike("display_name", pattern).limit(10),
+      supabase.from("profiles").select("id, display_name, handle, bio, avatar_path, cover_path").ilike("handle", pattern).limit(10),
+      supabase.from("profiles").select("id, display_name, handle, bio, avatar_path, cover_path").ilike("display_name", pattern).limit(10),
     ]);
     if (requestId !== peopleSearchRequest || signedInUser?.id !== user.id) return;
     if (handleResult.error || nameResult.error) {
@@ -601,15 +604,25 @@ async function loadProfile(profile, isOwnProfile) {
     ? new Intl.DateTimeFormat(undefined, { month: "long", year: "numeric" }).format(new Date(profile.created_at))
     : "Account details unavailable";
   document.querySelector("#profile-edit-button").hidden = !isOwnProfile;
+  document.querySelector("#profile-settings-button").hidden = !isOwnProfile;
   document.querySelector("#profile-detail-email-row").hidden = !isOwnProfile;
   if (isOwnProfile) document.querySelector("#profile-detail-email").textContent = signedInUser?.email || "Not available";
   setProfileAvatarElements(profile);
+  const coverImage = document.querySelector("#profile-cover-image");
+  if (profile.cover_path && supabase) {
+    coverImage.src = supabase.storage.from("profile-covers").getPublicUrl(profile.cover_path).data.publicUrl;
+    coverImage.hidden = false;
+  } else {
+    coverImage.hidden = true;
+  }
 
   if (isOwnProfile) {
     document.querySelector("#profile-display-name-input").value = profile.display_name || "";
     document.querySelector("#profile-handle-input").value = profile.handle || "";
     document.querySelector("#profile-bio-input").value = profile.bio || "";
     document.querySelector("#profile-bio-count").textContent = String(profile.bio?.length || 0);
+    document.querySelector("#private-account-toggle").checked = Boolean(profile.is_private);
+    document.querySelector("#message-access-select").value = profile.message_access || "everyone";
   }
 
   if (requestId !== profileViewRequest) return;
@@ -628,7 +641,7 @@ async function openOwnProfile() {
 
 async function routeProfile() {
   if (!signedInUser || !supabase) return;
-  if (!window.location.hash.startsWith("#profile")) return;
+  if (!window.location.hash.startsWith("#profile") && window.location.hash !== "#settings") return;
 
   appView.hidden = true;
   profileView.hidden = false;
@@ -637,19 +650,36 @@ async function routeProfile() {
   profileCard.hidden = true;
   profileStatus.textContent = "Loading profile…";
 
+  if (window.location.hash === "#settings") {
+    const result = await supabase
+      .from("profiles")
+      .select("is_private, message_access")
+      .eq("id", signedInUser.id)
+      .maybeSingle();
+    if (result.error) {
+      profileStatus.textContent = "Could not load account settings. Apply the account settings migration first.";
+      return;
+    }
+    document.querySelector("#private-account-toggle").checked = Boolean(result.data?.is_private);
+    document.querySelector("#message-access-select").value = result.data?.message_access || "everyone";
+    accountSettingsPanel.hidden = false;
+    profileStatus.textContent = "Account settings";
+    return;
+  }
+
   const hashParts = window.location.hash.slice(1).split("/");
   let result;
   if (hashParts[1]) {
     const handle = decodeURIComponent(hashParts[1]).replace(/^@/, "").toLowerCase();
     result = await supabase
       .from("profiles")
-      .select("id, display_name, handle, bio, avatar_path, created_at")
+      .select("id, display_name, handle, bio, avatar_path, cover_path, is_private, message_access, created_at")
       .eq("handle", handle)
       .maybeSingle();
   } else {
     result = await supabase
       .from("profiles")
-      .select("id, display_name, handle, bio, avatar_path, created_at")
+      .select("id, display_name, handle, bio, avatar_path, cover_path, is_private, message_access, created_at")
       .eq("id", signedInUser.id)
       .maybeSingle();
   }
@@ -665,6 +695,156 @@ async function routeProfile() {
     return;
   }
   await loadProfile(result.data, result.data.id === signedInUser.id);
+}
+
+async function requestPasswordReset() {
+  if (!supabase || !emailInput.value.trim()) {
+    setStatus("Enter your email address first.");
+    return;
+  }
+  forgotPasswordButton.disabled = true;
+  forgotPasswordButton.textContent = "Sending reset email…";
+  try {
+    const { error } = await supabase.auth.resetPasswordForEmail(emailInput.value.trim().toLowerCase(), {
+      redirectTo: window.location.origin,
+    });
+    if (error) throw error;
+    setStatus("Check your email for a secure password reset link.", "success");
+  } catch (error) {
+    setStatus(friendlyError(error));
+  } finally {
+    forgotPasswordButton.disabled = false;
+    forgotPasswordButton.textContent = "Forgot password?";
+  }
+}
+
+async function savePrivacySettings() {
+  if (!signedInUser || !supabase) return;
+  const button = document.querySelector("#privacy-save-button");
+  const status = document.querySelector("#privacy-status");
+  button.disabled = true;
+  status.textContent = "";
+  try {
+    const { error } = await supabase
+      .from("profiles")
+      .update({
+        is_private: document.querySelector("#private-account-toggle").checked,
+        message_access: document.querySelector("#message-access-select").value,
+        updated_at: new Date().toISOString(),
+      })
+      .eq("id", signedInUser.id);
+    if (error) throw error;
+    status.dataset.kind = "success";
+    status.textContent = "Privacy settings saved.";
+  } catch {
+    status.dataset.kind = "error";
+    status.textContent = "Could not save privacy settings. Check the database migration and try again.";
+  } finally {
+    button.disabled = false;
+  }
+}
+
+async function updateAccountPassword() {
+  if (!supabase) return;
+  const input = document.querySelector("#new-password-input");
+  const status = document.querySelector("#password-status");
+  const button = document.querySelector("#password-save-button");
+  const password = input.value;
+  if (password.length < 8) {
+    status.textContent = "Password must be at least 8 characters.";
+    return;
+  }
+  button.disabled = true;
+  status.textContent = "";
+  try {
+    const { error } = await supabase.auth.updateUser({ password });
+    if (error) throw error;
+    input.value = "";
+    status.dataset.kind = "success";
+    status.textContent = "Password updated.";
+  } catch (error) {
+    status.dataset.kind = "error";
+    status.textContent = error?.message?.toLowerCase().includes("password")
+      ? "The password could not be updated. Use the reset email link if this account has no password yet."
+      : "Could not update the password. Try again after signing in normally.";
+  } finally {
+    button.disabled = false;
+  }
+}
+
+async function uploadProfileCover(file) {
+  if (!signedInUser || !supabase) return;
+  const status = document.querySelector("#profile-editor-status");
+  const saveButton = document.querySelector("#profile-save-button");
+  if (!["image/jpeg", "image/png", "image/webp"].includes(file.type)) {
+    status.textContent = "Choose a JPEG, PNG, or WebP cover image.";
+    return;
+  }
+  if (file.size > 5 * 1024 * 1024) {
+    status.textContent = "Cover photos must be 5 MB or smaller.";
+    return;
+  }
+  saveButton.disabled = true;
+  saveButton.textContent = "Uploading cover…";
+  const extension = file.type === "image/jpeg" ? "jpg" : file.type === "image/png" ? "png" : "webp";
+  const path = `${signedInUser.id}/${Date.now()}.${extension}`;
+  try {
+    const { error: uploadError } = await supabase.storage
+      .from("profile-covers")
+      .upload(path, file, { cacheControl: "3600", upsert: false, contentType: file.type });
+    if (uploadError) throw uploadError;
+
+    const { data: currentProfile } = await supabase
+      .from("profiles")
+      .select("cover_path")
+      .eq("id", signedInUser.id)
+      .maybeSingle();
+    const oldPath = currentProfile?.cover_path;
+
+    const { error: updateError } = await supabase
+      .from("profiles")
+      .update({ cover_path: path, updated_at: new Date().toISOString() })
+      .eq("id", signedInUser.id);
+    if (updateError) throw updateError;
+    if (oldPath && oldPath !== path) await supabase.storage.from("profile-covers").remove([oldPath]);
+    status.textContent = "Cover photo uploaded.";
+    await routeProfile();
+  } catch {
+    status.textContent = "Could not upload the cover photo. Apply the account settings migration first.";
+  } finally {
+    saveButton.disabled = false;
+    saveButton.textContent = "Save profile";
+  }
+}
+
+async function deleteMyAccount() {
+  if (!signedInUser || !supabase) return;
+  const status = document.querySelector("#delete-account-status");
+  const button = document.querySelector("#delete-account-button");
+  const confirmed = window.confirm("Delete VIBE CHAT permanently? This cannot be undone.");
+  if (!confirmed) return;
+  button.disabled = true;
+  status.textContent = "Deleting account…";
+  try {
+    const { error } = await supabase.rpc("delete_my_account");
+    if (error) throw error;
+    await supabase.auth.signOut({ scope: "local" });
+    showHome();
+  } catch {
+    status.textContent = "Could not delete the account. Apply the account settings migration first and try again.";
+  } finally {
+    button.disabled = false;
+  }
+}
+
+function openAccountSettings() {
+  if (!signedInUser) return;
+  window.location.hash = "settings";
+  appView.hidden = true;
+  profileView.hidden = false;
+  accountSettingsPanel.hidden = false;
+  profileCard.hidden = true;
+  void routeProfile();
 }
 
 function closeProfileEditor() {
@@ -817,6 +997,21 @@ document.querySelector("#profile-avatar-input").addEventListener("change", (even
   const [file] = event.target.files;
   if (file) void uploadProfileAvatar(file);
 });
+document.querySelector("#profile-cover-input").addEventListener("change", (event) => {
+  const [file] = event.target.files;
+  if (file) void uploadProfileCover(file);
+});
+forgotPasswordButton.addEventListener("click", () => void requestPasswordReset());
+document.querySelector("#privacy-save-button").addEventListener("click", () => void savePrivacySettings());
+document.querySelector("#password-save-button").addEventListener("click", () => void updateAccountPassword());
+document.querySelector("#delete-account-button").addEventListener("click", () => void deleteMyAccount());
+document.querySelector("#account-settings-button").addEventListener("click", openAccountSettings);
+document.querySelector("#profile-settings-button").addEventListener("click", openAccountSettings);
+document.querySelector("#account-settings-close").addEventListener("click", () => {
+  accountSettingsPanel.hidden = true;
+  window.location.hash = "profile";
+  void routeProfile();
+});
 window.addEventListener("hashchange", () => {
   if (window.location.hash.startsWith("#profile")) void routeProfile();
 });
@@ -824,7 +1019,11 @@ window.addEventListener("hashchange", () => {
 if (supabaseConfigured && supabase) {
   supabase.auth.onAuthStateChange((event, session) => {
     window.setTimeout(() => {
-      if (session?.user) {
+      if (event === "PASSWORD_RECOVERY" && session?.user) {
+        signedInUser = session.user;
+        openAccountSettings();
+        document.querySelector("#password-status").textContent = "Choose a new password below.";
+      } else if (session?.user) {
         void showAuthenticatedHome(session.user);
       } else if (event === "SIGNED_OUT" || event === "INITIAL_SESSION") {
         showHome();

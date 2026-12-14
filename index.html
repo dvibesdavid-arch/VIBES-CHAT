@@ -99,6 +99,7 @@
             <label class="field"><span>Email address</span><input id="email" name="email" type="email" autocomplete="email" placeholder="you@example.com" required /></label>
             <label class="field" id="code-field" hidden><span>6-digit email code</span><input id="email-code" name="email-code" type="text" inputmode="numeric" autocomplete="one-time-code" placeholder="Enter the code from your email" maxlength="6" pattern="[0-9]{6}" /></label>
             <p class="form-error" id="form-status" role="status" aria-live="polite"></p>
+            <button class="forgot-password" id="forgot-password-button" type="button" hidden>Forgot password?</button>
             <button class="button button-dark auth-submit" id="auth-submit" type="submit">Send login code <span aria-hidden="true">↗</span></button>
           </form>
           <div class="otp-actions" id="otp-actions" hidden><button class="text-action" id="resend-code" type="button">Resend code</button><button class="text-action" id="change-email" type="button">Use a different email</button></div>
@@ -109,7 +110,7 @@
       </section>
     </main>
     <main class="app-view" id="app-view" hidden>
-      <header class="app-header"><a class="wordmark" href="#feed-title"><span class="wordmark-mark" aria-hidden="true">v</span><span>VIBE CHAT</span></a><button class="profile-nav-button" id="profile-nav-button" type="button">My profile</button><span class="account-email" id="account-email"></span><span class="email-verified-badge" id="email-verified-badge" aria-label="Email verified" title="Supabase confirmed this email address" hidden><span aria-hidden="true">✓</span> Email verified</span><button class="button button-dark" id="signout-button" type="button">Sign out</button></header>
+      <header class="app-header"><a class="wordmark" href="#feed-title"><span class="wordmark-mark" aria-hidden="true">v</span><span>VIBE CHAT</span></a><button class="profile-nav-button" id="profile-nav-button" type="button">My profile</button><button class="profile-nav-button" id="account-settings-button" type="button">Settings</button><span class="account-email" id="account-email"></span><span class="email-verified-badge" id="email-verified-badge" aria-label="Email verified" title="Supabase confirmed this email address" hidden><span aria-hidden="true">✓</span> Email verified</span><button class="button button-dark" id="signout-button" type="button">Sign out</button></header>
       <section class="feed-shell" aria-labelledby="feed-title"><p class="eyebrow">YOUR HOME</p><h1 id="feed-title">Welcome, <span id="profile-display-name"></span>.</h1><p class="profile-handle" id="profile-handle"></p>
         <section class="people-layout" aria-label="People and connections">
           <div class="people-search-panel">
@@ -135,10 +136,10 @@
       <section class="profile-shell" aria-live="polite">
         <p class="profile-status" id="profile-status" role="status">Loading profile…</p>
         <article class="profile-card" id="profile-card">
-          <div class="profile-cover" aria-hidden="true"></div>
+          <div class="profile-cover" id="profile-cover"><img id="profile-cover-image" alt="" hidden /></div>
           <div class="profile-card-body">
             <div class="profile-avatar-wrap"><div class="profile-avatar" id="profile-avatar"><span id="profile-avatar-fallback">V</span><img id="profile-avatar-image" alt="" hidden /></div></div>
-            <div class="profile-heading"><div><p class="eyebrow">VIBE CHAT MEMBER</p><h1 id="profile-display-name"></h1><p class="profile-public-handle" id="profile-public-handle"></p></div><button class="button button-dark" id="profile-edit-button" type="button" hidden>Edit profile</button></div>
+            <div class="profile-heading"><div><p class="eyebrow">VIBE CHAT MEMBER</p><h1 id="profile-display-name"></h1><p class="profile-public-handle" id="profile-public-handle"></p></div><div class="profile-heading-actions"><button class="button button-dark" id="profile-edit-button" type="button" hidden>Edit profile</button><button class="button button-quiet" id="profile-settings-button" type="button" hidden>Settings</button></div></div>
             <p class="profile-bio" id="profile-bio"></p>
             <dl class="profile-details"><div><dt>Username</dt><dd id="profile-detail-handle"></dd></div><div><dt>Member since</dt><dd id="profile-detail-created"></dd></div><div id="profile-detail-email-row"><dt>Account email</dt><dd id="profile-detail-email"></dd></div></dl>
           </div>
@@ -147,12 +148,29 @@
         <form class="profile-editor" id="profile-editor" hidden>
           <div class="profile-editor-heading"><div><p class="eyebrow">YOUR PROFILE</p><h2>Edit profile</h2></div><button class="text-action" id="profile-editor-close" type="button">Cancel</button></div>
           <div class="profile-avatar-edit"><label class="profile-avatar-upload" for="profile-avatar-input"><span class="profile-avatar-mini" id="profile-avatar-mini"><span id="profile-avatar-mini-fallback">V</span><img id="profile-avatar-mini-image" alt="" hidden /></span><span><strong>Profile picture</strong><small>JPEG, PNG or WebP · 5 MB max</small></span></label><input id="profile-avatar-input" type="file" accept="image/jpeg,image/png,image/webp" /></div>
+          <div class="profile-avatar-edit"><label class="profile-avatar-upload" for="profile-cover-input"><span class="profile-cover-mini" aria-hidden="true">C</span><span><strong>Cover photo</strong><small>JPEG, PNG or WebP · 5 MB max</small></span></label><input id="profile-cover-input" type="file" accept="image/jpeg,image/png,image/webp" /></div>
           <label class="field"><span>Display name</span><input id="profile-display-name-input" type="text" maxlength="50" required /></label>
           <label class="field"><span>Username</span><input id="profile-handle-input" type="text" minlength="3" maxlength="24" pattern="[A-Za-z0-9_]{3,24}" required /></label>
           <label class="field"><span>Biography</span><textarea id="profile-bio-input" maxlength="280" rows="4" placeholder="Tell people a little about yourself"></textarea><small class="field-count"><span id="profile-bio-count">0</span>/280</small></label>
           <p class="form-error" id="profile-editor-status" role="status" aria-live="polite"></p>
           <button class="button button-dark profile-save-button" id="profile-save-button" type="submit">Save profile</button>
         </form>
+      </section>
+      <section class="settings-panel" id="account-settings-panel" hidden>
+        <div class="profile-editor-heading"><div><p class="eyebrow">ACCOUNT</p><h2>Settings and privacy</h2></div><button class="text-action" id="account-settings-close" type="button">Close</button></div>
+        <label class="settings-toggle"><span><strong>Private account</strong><small>Control who can see your profile.</small></span><input id="private-account-toggle" type="checkbox" /></label>
+        <label class="settings-field"><span>Who can message you</span><select id="message-access-select"><option value="everyone">Everyone</option><option value="followers">Followers</option><option value="nobody">Nobody</option></select></label>
+        <button class="button button-dark settings-save" id="privacy-save-button" type="button">Save privacy settings</button>
+        <p class="form-error" id="privacy-status" role="status" aria-live="polite"></p>
+        <hr class="settings-divider" />
+        <h3>Password</h3>
+        <p class="settings-copy">Set or change the password used for email/password sign-in.</p>
+        <label class="field"><span>New password</span><input id="new-password-input" type="password" autocomplete="new-password" minlength="8" maxlength="72" /></label>
+        <button class="button button-dark settings-save" id="password-save-button" type="button">Update password</button>
+        <p class="form-error" id="password-status" role="status" aria-live="polite"></p>
+        <hr class="settings-divider" />
+        <div class="danger-zone"><div><h3>Delete account</h3><p>Permanently remove your profile, posts, connections, and authentication account.</p></div><button class="button button-danger" id="delete-account-button" type="button">Delete my account</button></div>
+        <p class="form-error" id="delete-account-status" role="status" aria-live="polite"></p>
       </section>
     </main>
     <div class="toast" id="toast" role="status" aria-live="polite"></div>
