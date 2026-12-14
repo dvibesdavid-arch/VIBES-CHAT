@@ -36,8 +36,8 @@ for (const file of ["src/main.js", "src/lib/supabase.js", "server.js", "scripts/
 const migrations = fs.readdirSync(path.join(root, "supabase", "migrations"))
   .filter((file) => file.endsWith(".sql"))
   .sort();
-if (migrations.length !== 8) {
-  console.error(`FAIL: expected 8 migrations, found ${migrations.length}`);
+if (migrations.length !== 9) {
+  console.error(`FAIL: expected 9 migrations, found ${migrations.length}`);
   failed = true;
 }
 
