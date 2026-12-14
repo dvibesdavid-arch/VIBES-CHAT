@@ -261,6 +261,8 @@ body:has(#app-view:not([hidden])) .site-header { display: none; }
 .profile-avatar-upload small { color: var(--muted); margin-top: 4px; }
 .profile-avatar-mini { align-items: center; background: linear-gradient(145deg, #8065ca, #3478ad); border-radius: 50%; display: flex; flex: 0 0 auto; height: 58px; justify-content: center; overflow: hidden; width: 58px; }
 .profile-avatar-mini > span { font: 700 18px var(--display); }
+.profile-avatar-choose { align-items: center; background: rgba(155,128,255,.13); border: 1px solid rgba(183,164,255,.22); border-radius: 5px; color: #d5ccff; display: inline-flex; font-size: 10px; font-weight: 700; justify-content: center; margin-top: 8px; min-height: 30px; padding: 0 10px; }
+.profile-avatar-upload:hover .profile-avatar-choose { background: rgba(155,128,255,.22); }
 #profile-avatar-input { height: 1px; opacity: 0; position: absolute; width: 1px; }
 .profile-editor textarea { background: rgba(255,255,255,.055); border: 1px solid rgba(226,223,255,.15); border-radius: 6px; color: var(--white); outline: 0; padding: 12px 13px; resize: vertical; width: 100%; }
 .profile-editor textarea:focus { border-color: #a993ff; box-shadow: 0 0 0 3px rgba(137,108,255,.17); }

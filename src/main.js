@@ -1271,14 +1271,25 @@ async function uploadProfileAvatar(file) {
   if (!signedInUser || !supabase) return;
   const status = document.querySelector("#profile-editor-status");
   const saveButton = document.querySelector("#profile-save-button");
+  const fileStatus = document.querySelector("#profile-avatar-file-status");
   if (!["image/jpeg", "image/png", "image/webp"].includes(file.type)) {
     status.textContent = "Choose a JPEG, PNG, or WebP image.";
+    fileStatus.textContent = "JPEG, PNG or WebP · 5 MB max";
     return;
   }
   if (file.size > 5 * 1024 * 1024) {
     status.textContent = "Profile pictures must be 5 MB or smaller.";
+    fileStatus.textContent = "JPEG, PNG or WebP · 5 MB max";
     return;
   }
+
+  fileStatus.textContent = file.name;
+  const previewUrl = URL.createObjectURL(file);
+  const miniImage = document.querySelector("#profile-avatar-mini-image");
+  const miniFallback = document.querySelector("#profile-avatar-mini-fallback");
+  miniImage.src = previewUrl;
+  miniImage.hidden = false;
+  miniFallback.hidden = true;
 
   saveButton.disabled = true;
   saveButton.textContent = "Uploading picture…";
@@ -1318,6 +1329,7 @@ async function uploadProfileAvatar(file) {
   } finally {
     saveButton.disabled = false;
     saveButton.textContent = "Save profile";
+    URL.revokeObjectURL(previewUrl);
   }
 }
 
@@ -1383,6 +1395,7 @@ document.querySelector("#profile-bio-input").addEventListener("input", (event) =
 document.querySelector("#profile-avatar-input").addEventListener("change", (event) => {
   const [file] = event.target.files;
   if (file) void uploadProfileAvatar(file);
+  event.target.value = "";
 });
 document.querySelector("#profile-cover-input").addEventListener("change", (event) => {
   const [file] = event.target.files;
