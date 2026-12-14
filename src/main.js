@@ -49,6 +49,7 @@ let friendshipsAvailable = false;
 let followsAvailable = false;
 let peopleSearchRequest = 0;
 let profileViewRequest = 0;
+let followRequestRows = [];
 
 function setStatus(message = "", kind = "error") {
   authStatus.textContent = message;
@@ -70,6 +71,7 @@ function showHome() {
   followingIds = new Set();
   friendshipsAvailable = false;
   followsAvailable = false;
+  followRequestRows = [];
   peopleResults.replaceChildren();
   incomingRequests.replaceChildren();
   friendsList.replaceChildren();
@@ -179,6 +181,8 @@ async function showAuthenticatedHome(user) {
   if (window.location.hash.startsWith("#profile") || window.location.hash === "#settings") await routeProfile();
   feedEmpty.hidden = false;
   await refreshPeopleDashboard(user);
+  await refreshFollowRequests(user);
+  await loadPersonalizedFeed();
 }
 
 function getAvatarUrl(profile) {
@@ -263,12 +267,156 @@ async function runRelationshipAction(button, operation) {
     if (error) throw error;
     if (signedInUser) {
       await refreshPeopleDashboard(signedInUser);
+      await refreshFollowRequests(signedInUser);
+      await loadPersonalizedFeed();
       if (peopleQueryInput.value.trim()) await searchPeople();
     }
   } catch (error) {
     peopleStatus.textContent = relationshipError(error);
     button.disabled = false;
     button.textContent = previousLabel;
+  }
+}
+
+async function refreshFollowRequests(user) {
+  const list = document.querySelector("#follow-requests-list");
+  if (!list) return;
+  list.replaceChildren();
+  const { data, error } = await supabase
+    .from("follow_requests")
+    .select("id, requester_id, requested_id, status, created_at")
+    .or(`requester_id.eq.${user.id},requested_id.eq.${user.id}`)
+    .eq("status", "pending")
+    .order("created_at", { ascending: false })
+    .limit(100);
+
+  if (error) {
+    document.querySelector("#requests-status").textContent = "Follow requests need migration 006.";
+    return;
+  }
+  followRequestRows = data || [];
+  const incoming = followRequestRows.filter((row) => row.requested_id === user.id);
+  const count = document.querySelector("#request-count");
+  count.textContent = String(incoming.length);
+  document.querySelector("#requests-status").textContent = incoming.length
+    ? "Private follow requests waiting for review."
+    : "No pending follow requests.";
+
+  if (!incoming.length) return;
+  const ids = incoming.map((row) => row.requester_id);
+  const { data: profiles } = await supabase
+    .from("profiles")
+    .select("id, display_name, handle, avatar_path")
+    .in("id", ids);
+  const profilesById = new Map((profiles || []).map((profile) => [profile.id, profile]));
+
+  for (const request of incoming) {
+    const profile = profilesById.get(request.requester_id);
+    if (!profile) continue;
+    const { card, actions } = makePersonCard(profile);
+    addRelationshipButton(actions, "Accept", "is-primary", () =>
+      supabase.rpc("accept_follow_request", { request_id: request.id }));
+    addRelationshipButton(actions, "Decline", "is-danger", () =>
+      supabase.from("follow_requests").delete().eq("id", request.id));
+    list.append(card);
+  }
+}
+
+async function createPost(event) {
+  event.preventDefault();
+  if (!signedInUser || !supabase) return;
+  const input = document.querySelector("#post-body");
+  const status = document.querySelector("#post-composer-status");
+  const button = document.querySelector("#post-submit-button");
+  const body = input.value.trim();
+  if (!body || body.length > 5000) {
+    status.textContent = "Write between 1 and 5000 characters.";
+    return;
+  }
+  button.disabled = true;
+  status.textContent = "";
+  try {
+    const { error } = await supabase.from("posts").insert({
+      author_id: signedInUser.id,
+      body,
+    });
+    if (error) throw error;
+    input.value = "";
+    document.querySelector("#post-body-count").textContent = "0/5000";
+    await loadPersonalizedFeed();
+  } catch {
+    status.textContent = "Could not publish the post. Check migrations and RLS, then try again.";
+  } finally {
+    button.disabled = false;
+  }
+}
+
+async function loadPersonalizedFeed() {
+  if (!signedInUser || !supabase) return;
+  const feed = document.querySelector("#feed-posts");
+  const loading = document.querySelector("#feed-loading-status");
+  const empty = document.querySelector("#feed-empty");
+  loading.textContent = "Loading your feed…";
+  loading.hidden = false;
+  empty.hidden = true;
+
+  const { data: following } = await supabase
+    .from("follows")
+    .select("following_id")
+    .eq("follower_id", signedInUser.id);
+  const authorIds = [signedInUser.id, ...(following || []).map((row) => row.following_id)];
+
+  const { data: posts, error } = await supabase
+    .from("posts")
+    .select("id, author_id, body, created_at")
+    .in("author_id", [...new Set(authorIds)])
+    .order("created_at", { ascending: false })
+    .limit(100);
+
+  loading.hidden = true;
+  feed.querySelectorAll(".feed-post").forEach((item) => item.remove());
+  if (error) {
+    loading.textContent = "Could not load your feed. Check database migrations and RLS.";
+    loading.hidden = false;
+    return;
+  }
+  if (!posts?.length) {
+    empty.hidden = false;
+    return;
+  }
+
+  const profileIds = [...new Set(posts.map((post) => post.author_id))];
+  const { data: profiles } = await supabase
+    .from("profiles")
+    .select("id, display_name, handle, avatar_path")
+    .in("id", profileIds);
+  const profilesById = new Map((profiles || []).map((profile) => [profile.id, profile]));
+
+  for (const post of posts) {
+    const profile = profilesById.get(post.author_id);
+    const article = document.createElement("article");
+    article.className = "feed-post";
+    const header = document.createElement("div");
+    header.className = "feed-post-header";
+    const avatar = document.createElement("span");
+    avatar.className = "person-avatar";
+    setAvatarElement(avatar, profile || { display_name: "V", handle: "vibe" });
+    const author = document.createElement("div");
+    author.className = "feed-post-author";
+    author.textContent = profile?.display_name || "VIBE CHAT member";
+    const time = document.createElement("time");
+    time.className = "feed-post-time";
+    time.dateTime = post.created_at;
+    time.textContent = new Intl.RelativeTimeFormat(undefined, { numeric: "auto" }).format(
+      Math.round((new Date(post.created_at).getTime() - Date.now()) / 60000),
+      "minute",
+    );
+    header.append(avatar, author, time);
+    const body = document.createElement("p");
+    body.className = "feed-post-body";
+    body.textContent = post.body;
+    article.append(header, body);
+    feed.append(article);
   }
 }
 
@@ -380,13 +528,27 @@ function renderProfileResult(profile, user) {
   const isFollowing = followingIds.has(profile.id);
   const { card, actions } = makePersonCard(profile);
 
+  const outgoingRequest = followRequestRows.find((row) =>
+    row.requester_id === user.id && row.requested_id === profile.id && row.status === "pending");
+
   if (followsAvailable) {
-    addRelationshipButton(actions, isFollowing ? "Following" : "Follow", isFollowing ? "is-primary" : "", () => {
-      const query = supabase.from("follows");
-      return isFollowing
-        ? query.delete().eq("follower_id", user.id).eq("following_id", profile.id)
-        : query.insert({ follower_id: user.id, following_id: profile.id });
-    });
+    if (isFollowing) {
+      addRelationshipButton(actions, "Following", "is-primary", () =>
+        supabase.from("follows").delete().eq("follower_id", user.id).eq("following_id", profile.id));
+    } else if (profile.is_private && outgoingRequest) {
+      addRelationshipButton(actions, "Request sent", "is-primary", () =>
+        supabase.from("follow_requests").delete().eq("id", outgoingRequest.id));
+    } else if (profile.is_private) {
+      addRelationshipButton(actions, "Request follow", "", () =>
+        supabase.from("follow_requests").insert({
+          requester_id: user.id,
+          requested_id: profile.id,
+          status: "pending",
+        }));
+    } else {
+      addRelationshipButton(actions, "Follow", "", () =>
+        supabase.from("follows").insert({ follower_id: user.id, following_id: profile.id }));
+    }
   }
 
   if (friendshipsAvailable && friendship?.status === "accepted") {
@@ -427,8 +589,8 @@ async function searchPeople() {
 
   try {
     const [handleResult, nameResult] = await Promise.all([
-      supabase.from("profiles").select("id, display_name, handle, bio, avatar_path, cover_path").ilike("handle", pattern).limit(10),
-      supabase.from("profiles").select("id, display_name, handle, bio, avatar_path, cover_path").ilike("display_name", pattern).limit(10),
+      supabase.from("profiles").select("id, display_name, handle, bio, avatar_path, cover_path, is_private").ilike("handle", pattern).limit(10),
+      supabase.from("profiles").select("id, display_name, handle, bio, avatar_path, cover_path, is_private").ilike("display_name", pattern).limit(10),
     ]);
     if (requestId !== peopleSearchRequest || signedInUser?.id !== user.id) return;
     if (handleResult.error || nameResult.error) {
@@ -615,6 +777,13 @@ async function loadProfile(profile, isOwnProfile) {
   } else {
     coverImage.hidden = true;
   }
+
+  const [{ count: followerCount }, { count: followingCount }] = await Promise.all([
+    supabase.from("follows").select("follower_id", { count: "exact", head: true }).eq("following_id", profile.id),
+    supabase.from("follows").select("following_id", { count: "exact", head: true }).eq("follower_id", profile.id),
+  ]);
+  document.querySelector("#profile-follower-count").textContent = String(followerCount || 0);
+  document.querySelector("#profile-following-count").textContent = String(followingCount || 0);
 
   if (isOwnProfile) {
     document.querySelector("#profile-display-name-input").value = profile.display_name || "";
@@ -990,6 +1159,10 @@ document.querySelector("#profile-edit-button").addEventListener("click", () => {
 });
 document.querySelector("#profile-editor-close").addEventListener("click", closeProfileEditor);
 profileEditor.addEventListener("submit", saveProfile);
+document.querySelector("#post-composer").addEventListener("submit", createPost);
+document.querySelector("#post-body").addEventListener("input", (event) => {
+  document.querySelector("#post-body-count").textContent = `${event.target.value.length}/5000`;
+});
 document.querySelector("#profile-bio-input").addEventListener("input", (event) => {
   document.querySelector("#profile-bio-count").textContent = String(event.target.value.length);
 });

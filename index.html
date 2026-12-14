@@ -124,11 +124,13 @@
             <div class="people-list" id="people-results" aria-live="polite"></div>
           </div>
           <div class="people-side-panels">
-            <section class="people-panel" aria-labelledby="requests-title"><div class="people-panel-heading"><h2 id="requests-title">Friend requests</h2><span class="people-count" id="request-count">0</span></div><p class="people-status" id="requests-status">Loading your requests…</p><div class="people-list" id="incoming-requests"></div></section>
+            <section class="people-panel" aria-labelledby="requests-title"><div class="people-panel-heading"><h2 id="requests-title">Follow requests</h2><span class="people-count" id="request-count">0</span></div><p class="people-status" id="requests-status">Loading your requests…</p><div class="people-list" id="incoming-requests"></div><div class="people-list" id="follow-requests-list"></div></section>
             <section class="people-panel" aria-labelledby="friends-title"><div class="people-panel-heading"><h2 id="friends-title">Friends</h2><span class="people-count" id="friend-count">0</span></div><p class="people-status" id="friends-status">Loading your friends…</p><div class="people-list" id="friends-list"></div></section>
           </div>
         </section>
-        <div class="feed-empty"><span class="empty-mark" aria-hidden="true">✳</span><h2>Your feed starts here.</h2><p>No posts yet. Posts will be added in a later feature step; this page won’t invent activity.</p></div><p class="feed-status" id="feed-status" role="status" aria-live="polite"></p></section>
+        <form class="post-composer" id="post-composer"><label for="post-body">Share with your people</label><textarea id="post-body" maxlength="5000" rows="3" placeholder="What’s happening?"></textarea><div class="post-composer-actions"><span id="post-body-count">0/5000</span><button class="button button-dark" id="post-submit-button" type="submit">Post</button></div><p class="form-error" id="post-composer-status" role="status" aria-live="polite"></p></form>
+        <section class="feed-posts" id="feed-posts" aria-label="Personalized feed"><p class="people-status" id="feed-loading-status">Loading your feed…</p></section>
+        <div class="feed-empty" id="feed-empty" hidden><span class="empty-mark" aria-hidden="true">✳</span><h2>Your feed starts here.</h2><p>Follow people or publish your first post.</p></div><p class="feed-status" id="feed-status" role="status" aria-live="polite"></p></section>
     </main>
 
     <main class="profile-view" id="profile-view" hidden>
@@ -141,7 +143,7 @@
             <div class="profile-avatar-wrap"><div class="profile-avatar" id="profile-avatar"><span id="profile-avatar-fallback">V</span><img id="profile-avatar-image" alt="" hidden /></div></div>
             <div class="profile-heading"><div><p class="eyebrow">VIBE CHAT MEMBER</p><h1 id="profile-display-name"></h1><p class="profile-public-handle" id="profile-public-handle"></p></div><div class="profile-heading-actions"><button class="button button-dark" id="profile-edit-button" type="button" hidden>Edit profile</button><button class="button button-quiet" id="profile-settings-button" type="button" hidden>Settings</button></div></div>
             <p class="profile-bio" id="profile-bio"></p>
-            <dl class="profile-details"><div><dt>Username</dt><dd id="profile-detail-handle"></dd></div><div><dt>Member since</dt><dd id="profile-detail-created"></dd></div><div id="profile-detail-email-row"><dt>Account email</dt><dd id="profile-detail-email"></dd></div></dl>
+            <dl class="profile-details"><div><dt>Username</dt><dd id="profile-detail-handle"></dd></div><div><dt>Member since</dt><dd id="profile-detail-created"></dd></div><div><dt>Followers</dt><dd id="profile-follower-count">0</dd></div><div><dt>Following</dt><dd id="profile-following-count">0</dd></div><div id="profile-detail-email-row"><dt>Account email</dt><dd id="profile-detail-email"></dd></div></dl>
           </div>
         </article>
 

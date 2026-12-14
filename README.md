@@ -12,6 +12,7 @@ Lightweight static HTML, CSS, and JavaScript using Supabase Auth and Postgres. N
 - `supabase/migrations/202612140003_harden_post_visibility_policies.sql` aligns likes and comments with the post visibility and block rules.
 - `supabase/migrations/202612140004_profile_storage.sql` creates the public profile avatar bucket, owner-only upload/update/delete policies, and profile timestamp trigger.
 - `supabase/migrations/202612140005_account_settings.sql` adds private accounts, cover photos, message access, and a secure delete-my-account RPC.
+- `supabase/migrations/202612140006_follow_requests_and_posts.sql` adds private-account follow requests and follow-request acceptance RPCs.
 - `server.js` serves the static files locally using Node built-ins.
 
 The Supabase JavaScript client is loaded from jsDelivr at the pinned version in `index.html`. The browser makes requests directly to Supabase; RLS is the security boundary. Do not disable RLS or add a service-role key to this repository.
@@ -19,7 +20,7 @@ The Supabase JavaScript client is loaded from jsDelivr at the pinned version in 
 ## Supabase setup
 
 1. Create a Supabase project and save its database password in a password manager. It is not needed in this frontend.
-2. In Supabase **SQL Editor**, apply the migration files in filename order: `202612140001_initial_schema.sql`, `202612140002_friendships.sql`, `202612140003_harden_post_visibility_policies.sql`, `202612140004_profile_storage.sql`, then `202612140005_account_settings.sql`. The migrations create profile and relationship policies, harden post visibility, and configure avatar/cover Storage and account settings. None of these migrations has been applied to a live project from this workspace.
+2. In Supabase **SQL Editor**, apply all migrations in filename order from `202612140001_initial_schema.sql` through `202612140006_follow_requests_and_posts.sql`. The migrations create profile and relationship policies, harden post visibility, configure avatar/cover Storage and account settings, and add private follow requests. None of these migrations has been applied to a live project from this workspace.
 3. In **Project Settings → API**, copy the Project URL and the `publishable` key. The legacy `anon` key is also public, but do not use `service_role` or any secret key.
 4. Put the URL and publishable key in `config.js`:
 
