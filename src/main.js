@@ -176,7 +176,24 @@ async function showAuthenticatedHome(user) {
 
   if (requestId !== profileRequest) return;
   if (error || !profile) {
-    feedStatus.textContent = "We couldn’t load your profile. Confirm the database migration is applied and try signing in again.";
+    if (error?.code === "PGRST205" || error?.code === "42P01") {
+      feedStatus.textContent = "Profile tables are not active yet. Apply migration 010 in Supabase, then sign in again.";
+      return;
+    }
+
+    const repaired = await supabase.rpc("ensure_my_profile");
+    if (!repaired.error) {
+      const retry = await supabase
+        .from("profiles")
+        .select("display_name, handle")
+        .eq("id", user.id)
+        .maybeSingle();
+      if (!retry.error && retry.data) {
+        await showAuthenticatedHome(user);
+        return;
+      }
+    }
+    feedStatus.textContent = "We couldn’t load your profile. Confirm migration 010 is applied and try signing in again.";
     return;
   }
 

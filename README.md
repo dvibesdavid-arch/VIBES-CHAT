@@ -16,6 +16,7 @@ Lightweight static HTML, CSS, and JavaScript using Supabase Auth and Postgres. N
 - `supabase/migrations/202612140007_messaging.sql` adds direct-conversation RPCs, read timestamps, soft-deleted messages, and Realtime publication.
 - `supabase/migrations/202612140008_private_content_visibility.sql` applies private-account rules to posts, likes, and comments.
 - `supabase/migrations/202612140009_profile_backfill_and_trigger.sql` backfills existing authenticated users and maintains profiles for future signups.
+- `supabase/migrations/202612140010_profile_trigger_repair.sql` is the focused self-profile repair migration. It backfills missing users, recreates the auth trigger, and exposes an authenticated `ensure_my_profile()` RPC without changing existing profiles.
 - `server.js` serves the static files locally using Node built-ins.
 
 The Supabase JavaScript client is loaded from jsDelivr at the pinned version in `index.html`. The browser makes requests directly to Supabase; RLS is the security boundary. Do not disable RLS or add a service-role key to this repository.
