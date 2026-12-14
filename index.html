@@ -1,0 +1,134 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <meta name="theme-color" content="#0B0B12" />
+    <meta name="description" content="VIBE CHAT is a people-first social network built around real accounts and privacy." />
+    <title>VIBE CHAT — Your people, all here</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700&family=Space+Grotesk:wght@400;500;600;700&display=swap" rel="stylesheet" />
+    <link rel="stylesheet" href="styles.css" />
+    <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.90.1"></script>
+    <script src="/config.js"></script>
+    <script type="module" src="/src/main.js"></script>
+  </head>
+  <body>
+    <header class="site-header">
+      <a class="wordmark" href="#home" aria-label="VIBE CHAT home">
+        <span class="wordmark-mark" aria-hidden="true">v</span>
+        <span>VIBE CHAT</span>
+      </a>
+      <nav class="main-nav" aria-label="Main navigation">
+        <a href="#inside">What’s inside</a>
+        <a href="#community">Community</a>
+      </nav>
+      <div class="header-actions">
+        <button class="button button-quiet" type="button" data-open-auth="login">Log in</button>
+        <button class="button button-dark" type="button" data-open-auth="register">Join Vibe <span aria-hidden="true">↗</span></button>
+      </div>
+    </header>
+
+    <main id="home-view">
+      <section class="hero" aria-labelledby="hero-title">
+        <div class="hero-photo" role="img" aria-label="Friends sharing a moment together"></div>
+        <div class="hero-shade"></div>
+        <div class="hero-content">
+          <p class="eyebrow eyebrow-light"><span class="status-dot"></span> YOUR PEOPLE, ALL HERE</p>
+          <h1 id="hero-title">VIBE<br />CHAT<span class="hero-period">.</span></h1>
+          <p class="hero-copy">A new place for your people to find each other. We’re starting with real accounts, secure profiles, and a foundation built to grow carefully.</p>
+          <div class="hero-actions">
+            <button class="button button-lime button-large" type="button" data-open-auth="register">Find your people <span aria-hidden="true">↗</span></button>
+            <span class="hero-note">A little more connected. A lot more you.</span>
+          </div>
+        </div>
+        <aside class="conversation-peek privacy-peek"><span class="privacy-mark" aria-hidden="true">01</span><p class="eyebrow">BUILT ON REAL ACCOUNTS</p><strong>Your identity.<br />Your own space.</strong><span>Secure sign-in · Private profile data</span></aside>
+        <a class="hero-scroll" href="#inside"><span>SCROLL TO EXPLORE</span><span aria-hidden="true">↓</span></a>
+      </section>
+
+      <section class="intro-strip" id="inside">
+        <p class="eyebrow">ONE APP, YOUR WHOLE SOCIAL LIFE</p>
+        <p class="intro-line">A thoughtful start for a more connected social network. <span>Built one real feature at a time.</span></p>
+      </section>
+
+      <section class="feature-section" aria-label="VIBE CHAT features">
+        <article class="feature-block feature-messages">
+          <div class="feature-top"><span class="feature-number">01</span><span class="feature-glyph" aria-hidden="true">↗</span></div>
+          <p class="eyebrow">THE FIRST BUILDING BLOCK</p>
+          <h2>Real accounts.<br />Real people.</h2>
+          <p>Sign in with Supabase Auth and keep profile identity in a protected database row tied to your account.</p>
+          <div class="feature-fact"><span aria-hidden="true">✓</span><span>Verified session · Profile access policies</span></div>
+        </article>
+        <article class="feature-block feature-community" id="community">
+          <div class="feature-top"><span class="feature-number">02</span><span class="feature-glyph" aria-hidden="true">✳</span></div>
+          <p class="eyebrow">A PRIVACY-FIRST FOUNDATION</p>
+          <h2>Your data stays<br />in its lane.</h2>
+          <p>Database policies separate public profile data from private conversations and restrict writes to the account that owns them.</p>
+          <div class="feature-fact feature-fact-coral"><span aria-hidden="true">↗</span><span>Row-level security · Member-only messages</span></div>
+        </article>
+      </section>
+
+      <section class="closing-band">
+        <div><p class="eyebrow eyebrow-light">YOUR ACCOUNT IS THE FIRST STEP</p><h2>Start with a<br />real account.</h2></div>
+        <button class="button button-lime button-large" type="button" data-open-auth="register">Make an account <span aria-hidden="true">↗</span></button>
+        <span class="closing-spark" aria-hidden="true">✳</span>
+      </section>
+      <footer class="site-footer"><a class="wordmark wordmark-footer" href="#home"><span class="wordmark-mark" aria-hidden="true">v</span><span>VIBE CHAT</span></a><span>Made for the people who make your day.</span><span>© 2026 VIBE CHAT</span></footer>
+    </main>
+
+    <main class="auth-view" id="auth-view" hidden>
+      <section class="auth-visual" aria-label="VIBE CHAT welcome">
+        <a class="wordmark wordmark-light" href="#home" data-home-link><span class="wordmark-mark" aria-hidden="true">v</span><span>VIBE CHAT</span></a>
+        <div class="auth-visual-copy"><p class="eyebrow eyebrow-light">MAKE ROOM FOR MORE</p><h1>Your people.<br />Your whole vibe.</h1><p>Catch the little moments. Keep the good conversations going.</p></div>
+        <div class="auth-visual-bottom"><span class="status-dot"></span> A good place to be together</div>
+      </section>
+      <section class="auth-panel">
+        <button class="back-home" type="button" data-home-link><span aria-hidden="true">←</span> Back to home</button>
+        <div class="auth-form-wrap">
+          <div class="auth-tabs" role="tablist" aria-label="Account access">
+            <button class="auth-tab is-active" id="login-tab" type="button" role="tab" aria-selected="true" data-auth-mode="login">Log in</button>
+            <button class="auth-tab" id="register-tab" type="button" role="tab" aria-selected="false" data-auth-mode="register">Create account</button>
+          </div>
+          <p class="eyebrow auth-eyebrow" id="auth-eyebrow">WELCOME BACK</p>
+          <h2 id="auth-title">Good to see you.</h2>
+          <p class="auth-subtitle" id="auth-subtitle">Pick up right where your people are.</p>
+          <form id="auth-form" novalidate>
+            <label class="field" id="name-field" hidden><span>Your name</span><input id="display-name" name="name" type="text" autocomplete="name" placeholder="How should we call you?" maxlength="50" /></label>
+            <label class="field" id="handle-field" hidden><span>Username</span><input id="handle" name="handle" type="text" autocomplete="username" placeholder="your_handle" minlength="3" maxlength="24" pattern="[A-Za-z0-9_]{3,24}" /></label>
+            <label class="field"><span>Email address</span><input id="email" name="email" type="email" autocomplete="email" placeholder="you@example.com" required /></label>
+            <label class="field" id="code-field" hidden><span>6-digit email code</span><input id="email-code" name="email-code" type="text" inputmode="numeric" autocomplete="one-time-code" placeholder="Enter the code from your email" maxlength="6" pattern="[0-9]{6}" /></label>
+            <p class="form-error" id="form-status" role="status" aria-live="polite"></p>
+            <button class="button button-dark auth-submit" id="auth-submit" type="submit">Send login code <span aria-hidden="true">↗</span></button>
+          </form>
+          <div class="otp-actions" id="otp-actions" hidden><button class="text-action" id="resend-code" type="button">Resend code</button><button class="text-action" id="change-email" type="button">Use a different email</button></div>
+          <p class="auth-switch" id="auth-switch">New to Vibe? <button type="button" data-auth-mode="register">Create an account</button></p>
+          <p class="configuration-notice" id="configuration-notice" role="status" hidden></p>
+        </div>
+        <p class="auth-legal">By continuing, you agree to keep it kind and keep it real.</p>
+      </section>
+    </main>
+    <main class="app-view" id="app-view" hidden>
+      <header class="app-header"><a class="wordmark" href="#feed-title"><span class="wordmark-mark" aria-hidden="true">v</span><span>VIBE CHAT</span></a><span class="account-email" id="account-email"></span><span class="email-verified-badge" id="email-verified-badge" aria-label="Email verified" title="Supabase confirmed this email address" hidden><span aria-hidden="true">✓</span> Email verified</span><button class="button button-dark" id="signout-button" type="button">Sign out</button></header>
+      <section class="feed-shell" aria-labelledby="feed-title"><p class="eyebrow">YOUR HOME</p><h1 id="feed-title">Welcome, <span id="profile-display-name"></span>.</h1><p class="profile-handle" id="profile-handle"></p>
+        <section class="people-layout" aria-label="People and connections">
+          <div class="people-search-panel">
+            <p class="eyebrow">GROW YOUR CIRCLE</p>
+            <h2>Find people</h2>
+            <form class="people-search-form" id="people-search-form">
+              <label for="people-query">Search profiles by name or username</label>
+              <div class="people-search-row"><input id="people-query" name="username" type="search" autocomplete="off" placeholder="Name or username" maxlength="50" /><button class="button button-dark" type="submit" disabled>Search</button></div>
+            </form>
+            <p class="people-status" id="people-status" role="status" aria-live="polite">Search for a username to view its profile.</p>
+            <div class="people-list" id="people-results" aria-live="polite"></div>
+          </div>
+          <div class="people-side-panels">
+            <section class="people-panel" aria-labelledby="requests-title"><div class="people-panel-heading"><h2 id="requests-title">Friend requests</h2><span class="people-count" id="request-count">0</span></div><p class="people-status" id="requests-status">Loading your requests…</p><div class="people-list" id="incoming-requests"></div></section>
+            <section class="people-panel" aria-labelledby="friends-title"><div class="people-panel-heading"><h2 id="friends-title">Friends</h2><span class="people-count" id="friend-count">0</span></div><p class="people-status" id="friends-status">Loading your friends…</p><div class="people-list" id="friends-list"></div></section>
+          </div>
+        </section>
+        <div class="feed-empty"><span class="empty-mark" aria-hidden="true">✳</span><h2>Your feed starts here.</h2><p>No posts yet. Posts will be added in a later feature step; this page won’t invent activity.</p></div><p class="feed-status" id="feed-status" role="status" aria-live="polite"></p></section>
+    </main>
+    <div class="toast" id="toast" role="status" aria-live="polite"></div>
+  </body>
+</html>
