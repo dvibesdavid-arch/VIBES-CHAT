@@ -110,7 +110,7 @@
       </section>
     </main>
     <main class="app-view" id="app-view" hidden>
-      <header class="app-header"><a class="wordmark" href="#feed-title"><span class="wordmark-mark" aria-hidden="true">v</span><span>VIBE CHAT</span></a><button class="profile-nav-button" id="profile-nav-button" type="button">My profile</button><button class="profile-nav-button" id="account-settings-button" type="button">Settings</button><span class="account-email" id="account-email"></span><span class="email-verified-badge" id="email-verified-badge" aria-label="Email verified" title="Supabase confirmed this email address" hidden><span aria-hidden="true">✓</span> Email verified</span><button class="button button-dark" id="signout-button" type="button">Sign out</button></header>
+      <header class="app-header"><a class="wordmark" href="#feed-title"><span class="wordmark-mark" aria-hidden="true">v</span><span>VIBE CHAT</span></a><button class="profile-nav-button" id="profile-nav-button" type="button">My profile</button><button class="profile-nav-button" id="messages-nav-button" type="button">Messages</button><button class="profile-nav-button" id="account-settings-button" type="button">Settings</button><span class="account-email" id="account-email"></span><span class="email-verified-badge" id="email-verified-badge" aria-label="Email verified" title="Supabase confirmed this email address" hidden><span aria-hidden="true">✓</span> Email verified</span><button class="button button-dark" id="signout-button" type="button">Sign out</button></header>
       <section class="feed-shell" aria-labelledby="feed-title"><p class="eyebrow">YOUR HOME</p><h1 id="feed-title">Welcome, <span id="profile-display-name"></span>.</h1><p class="profile-handle" id="profile-handle"></p>
         <section class="people-layout" aria-label="People and connections">
           <div class="people-search-panel">
@@ -131,6 +131,23 @@
         <form class="post-composer" id="post-composer"><label for="post-body">Share with your people</label><textarea id="post-body" maxlength="5000" rows="3" placeholder="What’s happening?"></textarea><div class="post-composer-actions"><span id="post-body-count">0/5000</span><button class="button button-dark" id="post-submit-button" type="submit">Post</button></div><p class="form-error" id="post-composer-status" role="status" aria-live="polite"></p></form>
         <section class="feed-posts" id="feed-posts" aria-label="Personalized feed"><p class="people-status" id="feed-loading-status">Loading your feed…</p></section>
         <div class="feed-empty" id="feed-empty" hidden><span class="empty-mark" aria-hidden="true">✳</span><h2>Your feed starts here.</h2><p>Follow people or publish your first post.</p></div><p class="feed-status" id="feed-status" role="status" aria-live="polite"></p></section>
+    </main>
+
+    <main class="messages-view" id="messages-view" hidden>
+      <header class="app-header"><button class="profile-back-button" id="messages-back-button" type="button" aria-label="Back to VIBE CHAT"><span aria-hidden="true">←</span> Back</button><a class="wordmark" href="#feed-title"><span class="wordmark-mark" aria-hidden="true">v</span><span>VIBE CHAT</span></a><button class="button button-dark" id="messages-signout-button" type="button">Sign out</button></header>
+      <section class="messages-shell" aria-label="Private messages">
+        <aside class="conversation-sidebar">
+          <div class="conversation-heading"><div><p class="eyebrow">PRIVATE</p><h1>Messages</h1></div></div>
+          <form class="conversation-search" id="conversation-search-form"><input id="conversation-search" type="search" placeholder="Search conversations" autocomplete="off" /><button class="button button-dark" type="submit">Search</button></form>
+          <p class="people-status" id="conversation-status" role="status">Loading conversations…</p>
+          <div class="conversation-list" id="conversation-list"></div>
+        </aside>
+        <section class="chat-panel" aria-label="Current conversation">
+          <header class="chat-header" id="chat-header"><div><p class="eyebrow">CONVERSATION</p><h2 id="chat-title">Select a conversation</h2></div></header>
+          <div class="chat-messages" id="chat-messages" role="log" aria-live="polite"><p class="people-status">Choose a member from the list.</p></div>
+          <form class="chat-composer" id="chat-composer" hidden><input id="chat-message-input" type="text" maxlength="5000" placeholder="Write a message" autocomplete="off" required /><button class="button button-dark" id="chat-send-button" type="submit">Send</button></form>
+        </section>
+      </section>
     </main>
 
     <main class="profile-view" id="profile-view" hidden>

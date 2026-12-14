@@ -50,6 +50,8 @@ let followsAvailable = false;
 let peopleSearchRequest = 0;
 let profileViewRequest = 0;
 let followRequestRows = [];
+let activeConversationId = null;
+let messageRealtimeChannel = null;
 
 function setStatus(message = "", kind = "error") {
   authStatus.textContent = message;
@@ -84,6 +86,7 @@ function showHome() {
   authView.hidden = true;
   appView.hidden = true;
   profileView.hidden = true;
+  document.querySelector("#messages-view").hidden = true;
   profileEditor.hidden = true;
   window.scrollTo({ top: 0, behavior: "smooth" });
 }
@@ -130,6 +133,7 @@ function openAuth(mode) {
   authView.hidden = false;
   appView.hidden = true;
   profileView.hidden = true;
+  document.querySelector("#messages-view").hidden = true;
   window.scrollTo({ top: 0, behavior: "smooth" });
   configNotice.hidden = supabaseConfigured;
   if (!supabaseConfigured) {
@@ -158,6 +162,7 @@ async function showAuthenticatedHome(user) {
   authView.hidden = true;
   appView.hidden = false;
   profileView.hidden = true;
+  document.querySelector("#messages-view").hidden = true;
   feedEmpty.hidden = true;
   feedStatus.textContent = "Loading your profile…";
   document.querySelector("#account-email").textContent = user.email || "";
@@ -550,6 +555,9 @@ function renderProfileResult(profile, user) {
         supabase.from("follows").insert({ follower_id: user.id, following_id: profile.id }));
     }
   }
+
+  addRelationshipButton(actions, "Message", "is-primary", () =>
+    startDirectConversation(profile.id));
 
   if (friendshipsAvailable && friendship?.status === "accepted") {
     addRelationshipButton(actions, "Remove friend", "is-danger", () =>
@@ -1016,6 +1024,179 @@ function openAccountSettings() {
   void routeProfile();
 }
 
+async function openMessagesView() {
+  if (!signedInUser || !supabase) return;
+  homeView.hidden = true;
+  authView.hidden = true;
+  appView.hidden = true;
+  profileView.hidden = true;
+  document.querySelector("#messages-view").hidden = false;
+  await loadConversations();
+}
+
+async function loadConversations(query = "") {
+  if (!signedInUser || !supabase) return;
+  const status = document.querySelector("#conversation-status");
+  const list = document.querySelector("#conversation-list");
+  status.textContent = "Loading conversations…";
+  list.replaceChildren();
+
+  try {
+    const { data, error } = await supabase
+      .from("conversations")
+      .select("id, kind, created_at, conversation_members(user_id, profiles(id, display_name, handle, avatar_path))")
+      .eq("kind", "direct")
+      .order("created_at", { ascending: false })
+      .limit(100);
+    if (error) throw error;
+
+    const matches = (data || []).filter((conversation) => {
+      const other = (conversation.conversation_members || []).find((member) => member.user_id !== signedInUser.id);
+      if (!query) return Boolean(other);
+      const profile = other?.profiles;
+      return [profile?.display_name, profile?.handle].some((value) =>
+        value?.toLowerCase().includes(query.toLowerCase()));
+    });
+
+    if (!matches.length) {
+      status.textContent = query ? "No matching conversations." : "No conversations yet. Open a profile to start one.";
+      return;
+    }
+
+    status.textContent = `${matches.length} conversation${matches.length === 1 ? "" : "s"}`;
+    for (const conversation of matches) {
+      const otherMember = conversation.conversation_members.find((member) => member.user_id !== signedInUser.id);
+      const profile = otherMember?.profiles;
+      const button = document.createElement("button");
+      button.className = `conversation-item${activeConversationId === conversation.id ? " is-active" : ""}`;
+      button.type = "button";
+      const name = document.createElement("strong");
+      name.textContent = profile?.display_name || `@${profile?.handle || "member"}`;
+      const handle = document.createElement("span");
+      handle.textContent = `@${profile?.handle || "member"}`;
+      button.append(name, handle);
+      button.addEventListener("click", () => void openConversation(conversation.id, profile));
+      list.append(button);
+    }
+  } catch {
+    status.textContent = "Could not load conversations. Apply migration 007 and enable Realtime.";
+  }
+}
+
+async function openConversation(conversationId, profile) {
+  if (!signedInUser || !supabase) return;
+  activeConversationId = conversationId;
+  document.querySelector("#chat-title").textContent = profile?.display_name || `@${profile?.handle || "member"}`;
+  document.querySelector("#chat-composer").hidden = false;
+  await loadConversationMessages(conversationId);
+  await supabase
+    .from("conversation_members")
+    .update({ last_read_at: new Date().toISOString() })
+    .eq("conversation_id", conversationId)
+    .eq("user_id", signedInUser.id);
+
+  if (messageRealtimeChannel) await supabase.removeChannel(messageRealtimeChannel);
+  messageRealtimeChannel = supabase
+    .channel(`conversation:${conversationId}`)
+    .on("postgres_changes", {
+      event: "*",
+      schema: "public",
+      table: "messages",
+      filter: `conversation_id=eq.${conversationId}`,
+    }, () => void loadConversationMessages(conversationId))
+    .subscribe();
+  await loadConversations(document.querySelector("#conversation-search").value.trim());
+}
+
+async function loadConversationMessages(conversationId) {
+  const container = document.querySelector("#chat-messages");
+  container.textContent = "Loading messages…";
+  const { data, error } = await supabase
+    .from("messages")
+    .select("id, sender_id, body, created_at, deleted_at")
+    .eq("conversation_id", conversationId)
+    .is("deleted_at", null)
+    .order("created_at", { ascending: true })
+    .limit(500);
+
+  if (error) {
+    container.textContent = "Could not load messages. Check conversation policies and migration 007.";
+    return;
+  }
+  container.replaceChildren();
+  if (!data?.length) {
+    const empty = document.createElement("p");
+    empty.className = "people-status";
+    empty.textContent = "No messages yet. Start the conversation below.";
+    container.append(empty);
+    return;
+  }
+
+  for (const message of data) {
+    const row = document.createElement("article");
+    row.className = `chat-message${message.sender_id === signedInUser.id ? " is-own" : ""}`;
+    const bubble = document.createElement("div");
+    bubble.className = "chat-message-bubble";
+    const body = document.createElement("div");
+    body.className = "chat-message-body";
+    body.textContent = message.body;
+    const meta = document.createElement("div");
+    meta.className = "chat-message-meta";
+    meta.textContent = new Date(message.created_at).toLocaleTimeString([], { hour: "numeric", minute: "2-digit" });
+    bubble.append(body, meta);
+    if (message.sender_id === signedInUser.id) {
+      const remove = document.createElement("button");
+      remove.className = "chat-message-delete";
+      remove.type = "button";
+      remove.textContent = "Delete";
+      remove.addEventListener("click", () => void deleteChatMessage(message.id));
+      bubble.append(remove);
+    }
+    row.append(bubble);
+    container.append(row);
+  }
+  container.scrollTop = container.scrollHeight;
+}
+
+async function sendChatMessage(event) {
+  event.preventDefault();
+  if (!activeConversationId || !signedInUser) return;
+  const input = document.querySelector("#chat-message-input");
+  const button = document.querySelector("#chat-send-button");
+  const body = input.value.trim();
+  if (!body || body.length > 5000) return;
+  button.disabled = true;
+  try {
+    const { error } = await supabase.from("messages").insert({
+      conversation_id: activeConversationId,
+      sender_id: signedInUser.id,
+      body,
+    });
+    if (error) throw error;
+    input.value = "";
+  } catch {
+    document.querySelector("#chat-messages").insertAdjacentHTML("beforebegin", "");
+  } finally {
+    button.disabled = false;
+  }
+}
+
+async function deleteChatMessage(messageId) {
+  const { error } = await supabase.rpc("delete_my_message", { message_id: messageId });
+  if (!error && activeConversationId) await loadConversationMessages(activeConversationId);
+}
+
+async function startDirectConversation(targetUserId) {
+  if (!signedInUser || !supabase) return;
+  const { data, error } = await supabase.rpc("start_direct_conversation", { target_user_id: targetUserId });
+  if (error) {
+    document.querySelector("#people-status").textContent = "Could not start this conversation. Check messaging privacy and migration 007.";
+    return;
+  }
+  await openMessagesView();
+  await openConversation(data, null);
+}
+
 function closeProfileEditor() {
   profileEditor.hidden = true;
   document.querySelector("#profile-editor-status").textContent = "";
@@ -1147,6 +1328,20 @@ resendCodeButton.addEventListener("click", () => requestEmailCode(true));
 changeEmailButton.addEventListener("click", () => setAuthMode(pendingMode));
 document.querySelector("#signout-button").addEventListener("click", signOut);
 document.querySelector("#profile-signout-button").addEventListener("click", signOut);
+document.querySelector("#messages-signout-button").addEventListener("click", signOut);
+document.querySelector("#messages-nav-button").addEventListener("click", openMessagesView);
+document.querySelector("#messages-back-button").addEventListener("click", () => {
+  if (messageRealtimeChannel) void supabase.removeChannel(messageRealtimeChannel);
+  messageRealtimeChannel = null;
+  activeConversationId = null;
+  window.location.hash = "feed";
+  if (signedInUser) void showAuthenticatedHome(signedInUser);
+});
+document.querySelector("#conversation-search-form").addEventListener("submit", (event) => {
+  event.preventDefault();
+  void loadConversations(document.querySelector("#conversation-search").value.trim());
+});
+document.querySelector("#chat-composer").addEventListener("submit", sendChatMessage);
 document.querySelector("#profile-nav-button").addEventListener("click", openOwnProfile);
 document.querySelector("#profile-back-button").addEventListener("click", () => {
   window.location.hash = "feed";
