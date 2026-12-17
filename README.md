@@ -38,9 +38,11 @@ The Supabase JavaScript client is loaded from jsDelivr at the pinned version in 
 5. In **Authentication → URL Configuration**, set the local Site URL to `http://127.0.0.1:8000`. Add your eventual Vercel production URL to the allowed redirect URLs.
 6. In **Authentication → Email Templates**, update both **Magic link or OTP** and **Confirm sign up** to include `{{ .Token }}` in the message body, for example: `Your VIBE CHAT login code is {{ .Token }}`. Supabase uses a different template for new/unconfirmed users. Keep the OTP length at six digits. The app uses `signInWithOtp` and `verifyOtp`; the default confirmation-link templates will not display a code correctly.
 
-### Gmail delivery
+### Email and phone delivery
 
-Codes are sent to the email address entered in the form, including Gmail addresses. Supabase's default sender is restricted for production use, so configure a verified SMTP provider in Supabase before launch. If you specifically want mail sent **from** a Gmail account, configure Gmail SMTP in Supabase's SMTP settings using a Google App Password. Never put that password in `config.js`, GitHub, or this chat. Personal Gmail sending limits are not suitable for a public commercial service; use a transactional email provider on a verified domain for launch.
+Codes can be sent to email addresses or phone numbers. Email requires a configured Supabase SMTP provider for reliable production delivery. Supabase's default sender is restricted for production use; configure a verified transactional SMTP provider rather than a personal Gmail sender.
+
+Phone signup and login require Phone Auth to be enabled in Supabase under **Authentication → Providers**, plus a supported SMS provider and production credentials in the Supabase dashboard. Store SMS provider credentials only in Supabase, never in `config.js`, GitHub, or the frontend. Phone numbers must use international format, for example `+1 555 123 4567`. Existing email accounts are preserved.
 
 ## Public deployment
 

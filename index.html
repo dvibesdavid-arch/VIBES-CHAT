@@ -101,13 +101,13 @@
           <form id="auth-form" novalidate>
             <label class="field" id="name-field" hidden><span>Your name</span><input id="display-name" name="name" type="text" autocomplete="name" placeholder="How should we call you?" maxlength="50" /></label>
             <label class="field" id="handle-field" hidden><span>Username</span><input id="handle" name="handle" type="text" autocomplete="username" placeholder="your_handle" minlength="3" maxlength="24" pattern="[A-Za-z0-9_]{3,24}" /></label>
-            <label class="field"><span>Email address</span><input id="email" name="email" type="email" autocomplete="email" placeholder="you@example.com" required /></label>
-            <label class="field" id="code-field" hidden><span>6-digit email code</span><input id="email-code" name="email-code" type="text" inputmode="numeric" autocomplete="one-time-code" placeholder="Enter the code from your email" maxlength="6" pattern="[0-9]{6}" /></label>
+            <label class="field"><span>Email or phone</span><input id="email" name="identifier" type="text" autocomplete="username" placeholder="you@example.com or +1 555 123 4567" required /></label>
+            <label class="field" id="code-field" hidden><span>6-digit login code</span><input id="email-code" name="email-code" type="text" inputmode="numeric" autocomplete="one-time-code" placeholder="Enter the code we sent you" maxlength="6" pattern="[0-9]{6}" /></label>
             <p class="form-error" id="form-status" role="status" aria-live="polite"></p>
             <button class="forgot-password" id="forgot-password-button" type="button" hidden>Forgot password?</button>
             <button class="button button-dark auth-submit" id="auth-submit" type="submit">Send login code <span aria-hidden="true">↗</span></button>
           </form>
-          <div class="otp-actions" id="otp-actions" hidden><button class="text-action" id="resend-code" type="button">Resend code</button><button class="text-action" id="change-email" type="button">Use a different email</button></div>
+          <div class="otp-actions" id="otp-actions" hidden><button class="text-action" id="resend-code" type="button">Resend code</button><button class="text-action" id="change-email" type="button">Use a different sign-in method</button></div>
           <p class="auth-switch" id="auth-switch">New to Vibe? <button type="button" data-auth-mode="register">Create an account</button></p>
           <p class="configuration-notice" id="configuration-notice" role="status" hidden></p>
         </div>
@@ -165,7 +165,7 @@
             <div class="profile-avatar-wrap"><div class="profile-avatar" id="profile-avatar"><span id="profile-avatar-fallback">V</span><img id="profile-avatar-image" alt="" hidden /></div></div>
             <div class="profile-heading"><div><p class="eyebrow">VIBE CHAT MEMBER</p><h1 id="profile-display-name"></h1><p class="profile-public-handle" id="profile-public-handle"></p></div><div class="profile-heading-actions"><button class="button button-dark" id="profile-edit-button" type="button" hidden>Edit profile</button><button class="button button-quiet" id="profile-settings-button" type="button" hidden>Settings</button></div></div>
             <p class="profile-bio" id="profile-bio"></p>
-            <dl class="profile-details"><div><dt>Username</dt><dd id="profile-detail-handle"></dd></div><div><dt>Member since</dt><dd id="profile-detail-created"></dd></div><div><dt>Followers</dt><dd id="profile-follower-count">0</dd></div><div><dt>Following</dt><dd id="profile-following-count">0</dd></div><div id="profile-detail-email-row"><dt>Account email</dt><dd id="profile-detail-email"></dd></div></dl>
+            <dl class="profile-details"><div><dt>Username</dt><dd id="profile-detail-handle"></dd></div><div><dt>Member since</dt><dd id="profile-detail-created"></dd></div><div><dt>Followers</dt><dd id="profile-follower-count">0</dd></div><div><dt>Following</dt><dd id="profile-following-count">0</dd></div><div id="profile-detail-email-row"><dt>Account sign-in</dt><dd id="profile-detail-email"></dd></div></dl>
           </div>
         </article>
 

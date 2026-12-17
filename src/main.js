@@ -115,15 +115,15 @@ function setAuthMode(mode) {
   document.querySelector("#register-tab").setAttribute("aria-selected", String(registering));
 
   const content = registering
-    ? ["YOUR PEOPLE ARE HERE", "Let’s get you in.", "Create your account and choose a username.", "Send signup code"]
-    : ["WELCOME BACK", "Good to see you.", "We’ll email you a one-time sign-in code.", "Send login code"];
+    ? ["YOUR PEOPLE ARE HERE", "Let’s get you in.", "Create your account with email or phone.", "Send signup code"]
+    : ["WELCOME BACK", "Good to see you.", "We’ll send a one-time sign-in code.", "Send login code"];
 
   document.querySelector("#auth-eyebrow").textContent = content[0];
   document.querySelector("#auth-title").textContent = content[1];
   document.querySelector("#auth-subtitle").textContent = content[2];
   submitButton.innerHTML = `${content[3]} <span aria-hidden="true">↗</span>`;
   submitButton.disabled = !supabaseConfigured;
-  forgotPasswordButton.hidden = registering;
+  forgotPasswordButton.hidden = registering || getAuthIdentifier(emailInput.value)?.type !== "email";
   authForm.hidden = false;
   setStatus();
 }
@@ -144,11 +144,26 @@ function openAuth(mode) {
   setAuthMode(mode);
 }
 
+function getAuthIdentifier(value) {
+  const identifier = value.trim();
+  if (identifier.includes("@")) {
+    return { type: "email", value: identifier.toLowerCase() };
+  }
+
+  let phone = identifier.replace(/[\s().-]/g, "");
+  if (phone.startsWith("00")) phone = `+${phone.slice(2)}`;
+  if (!phone.startsWith("+")) phone = `+${phone}`;
+  return /^\+[0-9]{8,15}$/.test(phone)
+    ? { type: "phone", value: phone }
+    : null;
+}
+
 function friendlyError(error) {
   const message = error?.message?.toLowerCase() || "";
   if (error?.name === "TimeoutError" || error?.name === "AbortError" || message.includes("timed out")) return "Supabase did not respond within 15 seconds. Check your connection and project status, then try again.";
   if (message.includes("invalid otp") || message.includes("otp expired") || message.includes("token has expired")) return "That code is invalid or expired. Request a new code and try again.";
-  if (message.includes("user not found") || message.includes("not found")) return "No account was found for that email. Choose Create account first.";
+  if (message.includes("phone") && message.includes("invalid")) return "Enter a valid phone number with its country code, such as +1 555 123 4567.";
+  if (message.includes("user not found") || message.includes("not found")) return "No account was found for that email or phone. Choose Create account first.";
   if (message.includes("profiles_handle_key") || message.includes("duplicate key")) return "That username is already in use. Choose another one.";
   if (message.includes("rate limit") || message.includes("too many requests")) return "Too many codes were requested. Wait a little before trying again.";
   if (message.includes("failed to fetch") || message.includes("network")) return "Could not reach Supabase. Check your connection and project URL.";
@@ -165,8 +180,8 @@ async function showAuthenticatedHome(user) {
   document.querySelector("#messages-view").hidden = true;
   feedEmpty.hidden = true;
   feedStatus.textContent = "Loading your profile…";
-  document.querySelector("#account-email").textContent = user.email || "";
-  document.querySelector("#email-verified-badge").hidden = !user.email_confirmed_at;
+  document.querySelector("#account-email").textContent = user.phone || user.email || "";
+  document.querySelector("#email-verified-badge").hidden = !(user.phone_confirmed_at || user.email_confirmed_at);
 
   const { data: profile, error } = await supabase
     .from("profiles")
@@ -659,7 +674,12 @@ async function requestEmailCode(isResend = false) {
       : null;
   }
 
-  const email = emailInput.value.trim().toLowerCase();
+  const identifier = getAuthIdentifier(emailInput.value);
+  if (!identifier) {
+    setStatus("Enter a valid email address or phone number with country code, such as +1 555 123 4567.");
+    return;
+  }
+  emailInput.value = identifier.value;
   const actionButton = isResend ? resendCodeButton : submitButton;
   actionButton.disabled = true;
   actionButton.textContent = isResend ? "Sending…" : "Sending code…";
@@ -668,7 +688,10 @@ async function requestEmailCode(isResend = false) {
   try {
     const options = { shouldCreateUser: pendingMode === "register" };
     if (pendingProfile) options.data = pendingProfile;
-    const { error } = await supabase.auth.signInWithOtp({ email, options });
+    const otpParams = identifier.type === "phone"
+      ? { phone: identifier.value, options }
+      : { email: identifier.value, options };
+    const { error } = await supabase.auth.signInWithOtp(otpParams);
     if (error) throw error;
 
     codeSent = true;
@@ -686,11 +709,11 @@ async function requestEmailCode(isResend = false) {
     authTabs.hidden = true;
     otpActions.hidden = false;
     switchPrompt.hidden = true;
-    document.querySelector("#auth-eyebrow").textContent = "CHECK YOUR INBOX";
+    document.querySelector("#auth-eyebrow").textContent = identifier.type === "phone" ? "CHECK YOUR PHONE" : "CHECK YOUR INBOX";
     document.querySelector("#auth-title").textContent = "Enter your login code.";
-    document.querySelector("#auth-subtitle").textContent = `We sent a 6-digit code to ${email}.`;
+    document.querySelector("#auth-subtitle").textContent = `We sent a 6-digit code to ${identifier.value}.`;
     submitButton.innerHTML = 'Verify code <span aria-hidden="true">↗</span>';
-    setStatus("Enter the one-time code from your email.", "success");
+    setStatus(identifier.type === "phone" ? "Enter the one-time code from your text message." : "Enter the one-time code from your email.", "success");
     codeInput.focus();
   } catch (error) {
     setStatus(friendlyError(error));
@@ -710,18 +733,19 @@ async function requestEmailCode(isResend = false) {
 async function verifyEmailCode() {
   const token = codeInput.value.trim();
   if (!/^\d{6}$/.test(token)) {
-    setStatus("Enter the 6-digit code from your email.");
+    setStatus("Enter the 6-digit login code.");
     return;
   }
 
   submitButton.disabled = true;
   submitButton.textContent = "Verifying…";
   try {
-    const { error } = await supabase.auth.verifyOtp({
-      email: emailInput.value.trim().toLowerCase(),
-      token,
-      type: "email",
-    });
+    const identifier = getAuthIdentifier(emailInput.value);
+    if (!identifier) throw new Error("Invalid sign-in identifier");
+    const verification = identifier.type === "phone"
+      ? { phone: identifier.value, token, type: "sms" }
+      : { email: identifier.value, token, type: "email" };
+    const { error } = await supabase.auth.verifyOtp(verification);
     if (error) throw error;
   } catch (error) {
     setStatus(friendlyError(error));
@@ -793,7 +817,7 @@ async function loadProfile(profile, isOwnProfile) {
   document.querySelector("#profile-edit-button").hidden = !isOwnProfile;
   document.querySelector("#profile-settings-button").hidden = !isOwnProfile;
   document.querySelector("#profile-detail-email-row").hidden = !isOwnProfile;
-  if (isOwnProfile) document.querySelector("#profile-detail-email").textContent = signedInUser?.email || "Not available";
+  if (isOwnProfile) document.querySelector("#profile-detail-email").textContent = signedInUser?.phone || signedInUser?.email || "Not available";
   setProfileAvatarElements(profile);
   const coverImage = document.querySelector("#profile-cover-image");
   if (profile.cover_path && supabase) {
@@ -892,14 +916,15 @@ async function routeProfile() {
 }
 
 async function requestPasswordReset() {
-  if (!supabase || !emailInput.value.trim()) {
-    setStatus("Enter your email address first.");
+  const identifier = getAuthIdentifier(emailInput.value);
+  if (!supabase || identifier?.type !== "email") {
+    setStatus("Enter your email address to reset a password.");
     return;
   }
   forgotPasswordButton.disabled = true;
   forgotPasswordButton.textContent = "Sending reset email…";
   try {
-    const { error } = await supabase.auth.resetPasswordForEmail(emailInput.value.trim().toLowerCase(), {
+    const { error } = await supabase.auth.resetPasswordForEmail(identifier.value, {
       redirectTo: window.location.origin,
     });
     if (error) throw error;
@@ -1365,6 +1390,11 @@ document.addEventListener("click", (event) => {
 
 codeInput.addEventListener("input", () => {
   codeInput.value = codeInput.value.replace(/\D/g, "").slice(0, 6);
+});
+emailInput.addEventListener("input", () => {
+  if (authPhase !== "verify") {
+    forgotPasswordButton.hidden = authMode === "register" || getAuthIdentifier(emailInput.value)?.type !== "email";
+  }
 });
 
 authForm.addEventListener("submit", submitAuth);
